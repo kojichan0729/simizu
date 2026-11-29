@@ -1504,7 +1504,8 @@ body.gfx-boost #screen-title h1 {
   color: #1E293B;
 }
 
-/* 忍具・秘宝ガチャ＆更衣室・工房 */
+/* SPLIT16_CSS */
+/* 忍具・秘宝ガチャ＆更衣室・工房（高級和漆調） */
 #treasure-gacha-screen {
   position: absolute;
   inset: 0;
@@ -1550,17 +1551,17 @@ body.gfx-boost #screen-title h1 {
 }
 
 #screen-wardrobe {
-  background: #F8FAFC;
+  background: linear-gradient(180deg, #F8FAFC 0%, #FEFCE8 100%);
   color: #1E1E24;
   z-index: 26;
 }
 .wd-summary-box {
   width: 100%;
   max-width: 340px;
-  background: #0F172A;
+  background: linear-gradient(135deg, #090D16 0%, #1E1B2E 100%);
   color: #F8FAFC;
-  border: 3px solid #1E1E24;
-  border-radius: 3px;
+  border: 3px solid #D97706;
+  border-radius: 4px;
   box-shadow: 4px 4px 0px #1E1E24;
   padding: 8px 10px;
   margin-bottom: 8px;
@@ -1595,7 +1596,7 @@ body.gfx-boost #screen-title h1 {
   cursor: pointer;
 }
 .wd-tab.active {
-  background: #FFD600;
+  background: linear-gradient(180deg, #FEF08A 0%, #FACC15 100%);
   color: #1E1E24;
 }
 .wd-subtabs {
@@ -1618,7 +1619,7 @@ body.gfx-boost #screen-title h1 {
   cursor: pointer;
 }
 .wd-subtab.active {
-  background: #38BDF8;
+  background: linear-gradient(180deg, #FDE047 0%, #F59E0B 100%);
   color: #0F172A;
 }
 .wd-body {
@@ -1636,14 +1637,14 @@ body.gfx-boost #screen-title h1 {
 .wd-sec {
   background: #FFFFFF;
   border: 3px solid #1E1E24;
-  border-radius: 3px;
+  border-radius: 4px;
   box-shadow: 3px 3px 0px #1E1E24;
   padding: 8px;
 }
 .wd-sec-title {
   font-size: 12px;
   font-weight: 900;
-  border-bottom: 2px solid #CBD5E1;
+  border-bottom: 2px solid #FDE68A;
   padding-bottom: 4px;
   margin-bottom: 6px;
   display: flex;
@@ -1656,7 +1657,7 @@ body.gfx-boost #screen-title h1 {
   gap: 6px;
 }
 .wd-chip {
-  background: #F1F5F9;
+  background: #F8FAFC;
   border: 2px solid #1E1E24;
   border-radius: 3px;
   padding: 6px;
@@ -1668,17 +1669,148 @@ body.gfx-boost #screen-title h1 {
   gap: 2px;
 }
 .wd-chip.eq {
-  background: #DCFCE7;
-  border-color: #16A34A;
-  box-shadow: 2px 2px 0px #16A34A;
+  background: linear-gradient(180deg, #FEF9C3 0%, #DCFCE7 100%);
+  border-color: #D97706;
+  box-shadow: 2px 2px 0px #B45309;
 }
 .wd-title-badge {
   display: inline-block;
   padding: 2px 6px;
-  background: #7C3AED;
+  background: linear-gradient(90deg, #7C3AED, #C026D3);
   color: #FFFFFF;
-  border: 2px solid #1E1E24;
+  border: 2px solid #FACC15;
   border-radius: 2px;
   font-size: 10px;
   font-weight: 900;
 }
+
+/* SPLIT17_CSS */
+#wkl-open { position:absolute; left:6px; top:6px; z-index:12; font-family:inherit; font-size:11px; font-weight:900; padding:3px 8px; background:#1E1E24; color:#FFD600; border:3px solid #1E1E24; border-radius:3px; box-shadow:3px 3px 0 #FFD600; cursor:pointer; }
+#wkl-toasts { position:absolute; left:0; right:0; top:90px; z-index:50; display:flex; flex-direction:column; align-items:center; gap:4px; pointer-events:none; }
+.wkl-toast { max-width:90%; padding:3px 10px; background:rgba(255,255,255,0.92); color:#1E1E24; border:2px solid #1E1E24; border-radius:3px; font-size:11px; font-weight:900; }
+.wkl-toast.good { background:rgba(254,249,195,0.94); }
+.wkl-toast.bad { background:rgba(254,226,226,0.94); color:#991B1B; }
+#wkl-result { display:none; width:100%; max-width:300px; margin-bottom:10px; padding:6px 8px; background:#1E1E24; color:#FFD600; border-radius:3px; font-size:11px; font-weight:900; }
+#screen-law { z-index:28; background:#FFFDF0; justify-content:flex-start; }
+.wkl-h2 { font-size:22px; font-weight:900; margin:0 0 8px 0; }
+.wkl-tabs { display:flex; gap:5px; width:100%; max-width:350px; margin-bottom:8px; }
+.wkl-tab { flex:1; padding:7px 0; font-family:inherit; font-size:12px; font-weight:900; background:#FFFFFF; color:#1E1E24; border:3px solid #1E1E24; border-radius:3px; cursor:pointer; }
+.wkl-tab.active { background:#FFD600; }
+.wkl-body { flex:1; min-height:0; width:100%; max-width:350px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding:2px 4px 6px 2px; margin-bottom:8px; text-align:left; font-size:12px; font-weight:800; }
+.wkl-card { flex-shrink:0; background:#FFFFFF; border:3px solid #1E1E24; border-radius:3px; padding:7px 9px; line-height:1.5; }
+.wkl-card.off { background:#E2E8F0; color:#475569; }
+.wkl-t { font-weight:900; font-size:13px; }
+.wkl-s { font-size:10px; color:#475569; }
+.wkl-rev { font-size:10px; color:#B45309; }
+.wkl-select { width:100%; margin-top:5px; padding:4px; font-family:inherit; font-size:11px; font-weight:800; }
+.wkl-code { flex-shrink:0; margin:0; padding:8px; background:#FFFFFF; border:3px solid #1E1E24; font-family:inherit; font-size:11px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; }
+.wkl-close { width:100%; max-width:350px; flex-shrink:0; }
+
+/* SPLIT18_CSS */
+/* 法典（忍具カード） */
+.wkl-codex-card { background:linear-gradient(135deg,#2A1020 0%,#4A2338 55%,#2A1020 100%) !important; }
+
+/* 法典の本 */
+#wkl-book { position:absolute; inset:0; z-index:48; display:flex; flex-direction:column; gap:8px; padding:14px; background:linear-gradient(160deg,#2A1020,#12080F); }
+.wkl-book-head { text-align:center; color:#FDE68A; font-family:'Shippori Mincho','Yu Mincho',serif; font-size:21px; font-weight:800; letter-spacing:0.15em; }
+.wkl-book-toc { padding:6px; font-family:inherit; font-size:12px; font-weight:800; background:#F5E9C8; border:2px solid #E7B94C; }
+.wkl-book-page { position:relative; flex:1; min-height:0; overflow-y:auto; padding:10px 16px; background:#F5E9C8; color:#2B1B0E; border:3px double #9C6B1E; box-shadow:inset 0 0 28px rgba(120,80,20,0.35); text-align:left; font-family:'Shippori Mincho','Yu Mincho',serif; font-size:13px; line-height:1.75; user-select:text; -webkit-user-select:text; }
+.wkl-book-page p { margin:0 0 5px 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.wkl-book-part { margin:18px 0 8px !important; padding-bottom:3px; border-bottom:2px solid #9C6B1E; font-size:17px; font-weight:800; }
+.wkl-book-art { margin-top:10px !important; font-weight:800; color:#7F1D1D; }
+.wkl-gold-btn { flex-shrink:0; padding:9px; font-family:inherit; font-size:14px; font-weight:900; background:linear-gradient(180deg,#FFF3C4,#E7B94C); color:#2A1B0A; border:3px solid #1E1E24; border-radius:3px; cursor:pointer; }
+
+/* ENDLESS篇のタブ */
+#screen-story.wkl-merged .story-tabs .story-tab { font-size:13px; padding:9px 2px; }
+#tab-endless.active { background:linear-gradient(135deg,#C7D2FE,#F9A8D4); }
+#endless-sub { display:flex; gap:4px; width:100%; margin:-2px 0 8px; padding:5px; background:#1E1B2E; border:3px solid #1E1E24; border-radius:3px; }
+#endless-sub .story-tab { flex:1; font-size:10px; padding:6px 1px; white-space:nowrap; box-shadow:none; }
+#screen-story.wkl-merged .story-list { height:370px; }
+.story-item.wkl-first { background:linear-gradient(90deg,#1B1233,#4C2F7A); color:#FDE68A; border-color:#E7B94C; box-shadow:0 0 10px #E7B94C; }
+.story-item.wkl-first:hover { background:#4C2F7A !important; }
+.story-item.wkl-first .story-badge { background:#E7B94C; color:#1B1233; }
+
+/* 演出画面 */
+#wkl-scene { position:absolute; inset:0; z-index:62; display:none; background:#000000; }
+#wkl-scene canvas { width:100%; height:100%; touch-action:manipulation; }
+.wkl-scene-ui { position:absolute; left:0; right:0; bottom:42px; display:flex; flex-direction:column; align-items:center; gap:7px; pointer-events:none; }
+.wkl-choice { pointer-events:auto; width:270px; padding:9px; font-family:'Shippori Mincho','Yu Mincho',serif; font-size:14px; font-weight:800; background:rgba(20,13,40,0.96); color:#FDE68A; border:2px solid #E7B94C; border-radius:2px; box-shadow:0 0 12px rgba(231,185,76,0.35); cursor:pointer; animation:wklRise 0.35s ease both; }
+.wkl-choice.gold { background:linear-gradient(180deg,#FFF3C4,#E7B94C); color:#2A1B0A; }
+.wkl-choice:hover { filter:brightness(1.15); }
+.wkl-note { padding:3px 10px; background:rgba(0,0,0,0.75); color:#E2E8F0; font-size:10px; font-weight:800; }
+.wkl-ff { position:absolute; right:8px; bottom:6px; padding:3px 9px; font-family:inherit; font-size:10px; font-weight:900; background:rgba(0,0,0,0.6); color:#CBD5E1; border:1px solid #94A3B8; border-radius:2px; cursor:pointer; }
+@keyframes wklRise { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
+
+/* 法務院の画面（紺と金） */
+#wkl-open { background:linear-gradient(180deg,#33245C,#140D28); color:#FDE68A; border:2px solid #E7B94C; box-shadow:0 0 10px rgba(231,185,76,0.8); }
+#screen-law { background:radial-gradient(circle at 50% 0%,#3A2670 0%,#140D28 45%,#07050F 100%); }
+#screen-law .title-badge { background:#E7B94C !important; color:#140D28 !important; }
+#screen-law .wkl-h2 { color:#FFF7DC; font-family:'Shippori Mincho','Yu Mincho',serif; letter-spacing:0.18em; text-shadow:0 0 14px #E7B94C; }
+#screen-law .wkl-tab { background:#1F1540; color:#FDE68A; border:2px solid #8A6A2A; }
+#screen-law .wkl-tab.active { background:linear-gradient(180deg,#FFF3C4,#E7B94C); color:#140D28; }
+#screen-law .wkl-card { background:rgba(245,233,200,0.97); border:2px solid #E7B94C; box-shadow:inset 0 0 18px rgba(156,107,30,0.25); }
+#screen-law .wkl-body > .wkl-t { color:#FDE68A; }
+
+/* SPLIT19_CSS */
+#screen-law .wkl-tabs { display:none; }
+.wkl-trial summary { cursor:pointer; list-style:none; }
+.wkl-trial summary::after { content:'▼ 押すと内訳'; display:block; text-align:right; font-size:10px; color:#92400E; }
+.wkl-trial[open] summary::after { content:'▲ 閉じる'; }
+.wkl-bad { margin-top:5px; color:#991B1B; }
+.wkl-good { margin-top:5px; color:#854D0E; }
+.wkl-ritsu-head { flex-shrink:0; margin-top:6px; padding:5px 9px; text-align:left; font-family:'Shippori Mincho','Yu Mincho',serif; font-size:13px; font-weight:800; color:#FDE68A; background:linear-gradient(90deg,#1B1233,#4C2F7A); border:2px solid #E7B94C; border-radius:2px; }
+#screen-story .story-list .story-item { flex-shrink:0; }
+#wkl-lock { position:absolute; inset:0; z-index:55; display:flex; align-items:center; justify-content:center; overflow:hidden; background:radial-gradient(circle at 50% 40%,#3B0A14,#0A0307 70%); }
+#wkl-lock.hidden { display:none; }
+.wkl-lock-chain { position:absolute; left:-20%; top:46%; width:140%; height:16px; transform:rotate(34deg); background:repeating-linear-gradient(90deg,#E7B94C 0 16px,#5C3D0E 16px 24px); border-radius:8px; opacity:0.35; }
+.wkl-lock-chain.b { transform:rotate(-34deg); }
+.wkl-lock-box { position:relative; width:82%; padding:24px 16px; text-align:center; background:rgba(12,6,14,0.95); border:3px double #E7B94C; box-shadow:0 0 34px rgba(244,63,94,0.5); }
+.wkl-lock-icon { position:relative; width:56px; height:42px; margin:20px auto 12px; background:#E7B94C; border-radius:4px; }
+.wkl-lock-icon::before { content:''; position:absolute; left:9px; top:-23px; width:26px; height:26px; border:6px solid #E7B94C; border-bottom:0; border-radius:20px 20px 0 0; }
+.wkl-lock-title { font-family:'Shippori Mincho','Yu Mincho',serif; font-size:30px; font-weight:800; letter-spacing:0.12em; color:#FECACA; }
+.wkl-lock-sub { font-size:12px; font-weight:800; color:#E2E8F0; }
+.wkl-lock-time { margin-top:14px; font-size:46px; font-weight:900; color:#FFF7DC; font-variant-numeric:tabular-nums; }
+.wkl-lock-end { margin-bottom:16px; font-size:12px; font-weight:800; color:#FDA4AF; }
+.wkl-lock-box .wkl-gold-btn { width:100%; }
+
+/* SPLIT20_CSS */
+/* 法典と法務院の画面だけを、元のゲームと同じ部品の見た目にそろえる */
+
+#screen-law { background:rgba(255,253,240,0.98); }
+#screen-law .title-badge { background:var(--accent) !important; color:var(--dark) !important; }
+#screen-law .wkl-h2 { color:var(--dark); font-family:inherit; letter-spacing:0; text-shadow:none; }
+#screen-law .wkl-body { gap:10px; padding:2px 8px 8px 2px; }
+#screen-law .wkl-card { background:#FFFFFF; border:3px solid var(--dark); box-shadow:4px 4px 0 var(--dark); }
+#screen-law .wkl-sin-card { background:#FFF1F2; box-shadow:4px 4px 0 var(--primary); }
+.wkl-trial summary::after { color:#64748B; }
+
+#wkl-book { background:#FFFDF0; }
+.wkl-book-head { color:var(--dark); font-family:inherit; font-size:20px; font-weight:900; letter-spacing:0; }
+.wkl-book-toc { background:#FFFFFF; border:3px solid var(--dark); border-radius:3px; }
+.wkl-book-page { background:#FFFFFF; color:var(--dark); border:3px solid var(--dark); border-radius:3px; box-shadow:4px 4px 0 var(--dark); font-family:inherit; font-size:12px; }
+.wkl-book-part { border-bottom:3px solid var(--accent); font-size:15px; }
+.wkl-book-art { color:#BE123C; }
+#wkl-book > .wkl-gold-btn { background:var(--accent); color:var(--dark); border:3px solid var(--dark); box-shadow:4px 4px 0 var(--dark); }
+
+
+#boss-hp-bars { flex-wrap:wrap; justify-content:center; max-width:250px; }
+
+/* 秩序篇の4章 */
+#order-sub { display:flex; gap:6px; width:100%; margin:0 0 8px; padding:0 3px 3px 0; }
+#order-sub .story-tab { font-size:12px; padding:6px 1px; border-width:2px; box-shadow:2px 2px 0 var(--dark); white-space:nowrap; }
+#order-sub .story-tab:disabled { background:#E2E8F0; color:#94A3B8; cursor:not-allowed; box-shadow:none; }
+#screen-story.wkl-chaptered .story-list { height:370px; }
+.wkl-chapter-card { flex-shrink:0; padding:8px 10px; text-align:left; background:#FFFDF0; border:3px solid var(--dark); border-top-width:10px; border-radius:3px; }
+.wkl-chapter-title { font-size:15px; font-weight:900; }
+.wkl-chapter-card p { margin:4px 0 6px; font-size:11px; font-weight:800; line-height:1.6; }
+.wkl-chapter-foot { display:flex; justify-content:space-between; align-items:center; font-size:11px; font-weight:900; }
+.wkl-chapter-foot button { padding:4px 10px; font-family:inherit; font-size:11px; font-weight:900; background:#FFFFFF; border:2px solid var(--dark); border-radius:3px; box-shadow:2px 2px 0 var(--dark); cursor:pointer; }
+
+#wkl-recap { z-index:46; justify-content:flex-start; }
+#wkl-recap h2 { margin:0 0 8px; font-size:20px; font-weight:900; }
+.wkl-recap-body { flex:1; min-height:0; width:100%; max-width:340px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:2px 8px 8px 2px; margin-bottom:10px; text-align:left; }
+.wkl-recap-block { flex-shrink:0; padding:8px 10px; background:#FFFFFF; border:3px solid var(--dark); border-radius:3px; box-shadow:4px 4px 0 var(--dark); }
+.wkl-recap-block h3 { margin:0 0 5px; font-size:13px; font-weight:900; }
+.wkl-recap-block p { margin:0 0 5px; font-size:12px; font-weight:800; line-height:1.65; white-space:pre-wrap; }
+#wkl-recap > .btn { flex-shrink:0; width:100%; max-width:295px; justify-content:center; }
+#trivia-body { white-space:pre-wrap; max-height:150px; overflow-y:auto; }

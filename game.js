@@ -860,11 +860,11 @@
   const WALL_WIDTH = 38;
   const LEFT_WALL_X = WALL_WIDTH;
   const RIGHT_WALL_X = canvas.width - WALL_WIDTH;
-  const GRAVITY = 0.52;
+  let GRAVITY = 0.52;
   const SLIDE_GRAVITY = 0.045;
   const MAX_SLIDE_SPEED = 1.1;
-  const JUMP_VX = 9.0;
-  const JUMP_VY = -13.2;
+  let JUMP_VX = 9.0;
+  let JUMP_VY = -13.2;
   const PIXELS_PER_METER = 26;
 
   // 各モード設定
@@ -2196,7 +2196,7 @@
             const bdy = b.y - proj.y;
             if (Math.sqrt(bdx * bdx + bdy * bdy) < b.radius + proj.radius) {
               playSound('batKill');
-              spawnParticles(b.x, b.y, '#A855F7', 16, false);
+              if (typeof wkLawKill === 'function') wkLawKill('bat'); spawnParticles(b.x, b.y, '#A855F7', 16, false);
               bats.splice(j, 1);
               projectiles.splice(i, 1);
               break;
@@ -2336,7 +2336,7 @@
           if (Math.random() < equippedSword.batKillRate) {
             shakeTime = 8;
             playSound('batKill');
-            spawnParticles(bat.x, bat.y, equippedSword.glowColor, 20, false);
+            if (typeof wkLawKill === 'function') wkLawKill('bat'); spawnParticles(bat.x, bat.y, equippedSword.glowColor, 20, false);
             bats.splice(i, 1);
             continue;
           } else {
@@ -4163,7 +4163,7 @@ function tickNewEnemies() {
       if (Math.hypot(pcx - e.x, pcy - e.y) < e.r + 11) {
         if (spinning) {
           playSound('batKill');
-          spawnParticles(e.x, e.y, '#E2E8F0', 16, false);
+          if (typeof wkLawKill === 'function') wkLawKill('ghost'); spawnParticles(e.x, e.y, '#E2E8F0', 16, false);
           newEnemies.splice(i, 1);
           continue;
         }
@@ -4185,14 +4185,14 @@ function tickNewEnemies() {
         if (px1 < e.x + 24 && px2 > e.x - 24 && py1 < e.y + 13 && py2 > e.y - 13) {
           if (spinning) {
             playSound('batKill');
-            spawnParticles(e.x, e.y, '#F59E0B', 18, false);
+            if (typeof wkLawKill === 'function') wkLawKill('boar'); spawnParticles(e.x, e.y, '#F59E0B', 18, false);
             newEnemies.splice(i, 1);
             continue;
           }
           enemyKillsPlayer('#F59E0B');
           return;
         }
-        if ((dir > 0 && e.x > RIGHT_WALL_X + 40) || (dir < 0 && e.x < LEFT_WALL_X - 40)) newEnemies.splice(i, 1);
+        if ((dir > 0 && e.x > RIGHT_WALL_X + 40) || (dir < 0 && e.x < LEFT_WALL_X - 40)) { if (typeof wkLawPassBoar === 'function') wkLawPassBoar(); newEnemies.splice(i, 1); }
       }
     } else if (e.k === 'crawler') {
       e.ph += 0.03;
@@ -6447,6 +6447,7 @@ function useTool() {
     jfx.push({ type: 'banner', text: t.name, sub: '身を隠す', color: t.color, t: 0, total: 50 });
     playSound('deflect');
   } else if (id === 'flash') {
+    if (typeof wkLawSweep === 'function') wkLawSweep(true);
     bats = [];
     birds = [];
     ambusherEnemies = [];
@@ -10059,7 +10060,7 @@ update = function () {
       const inner = b.radius + player.size / 2 + 12;
       if (d >= inner && d < inner + gale && Math.random() < rate * 0.35) {
         playSound('batKill');
-        spawnParticles(b.x, b.y, getCurrentSword().glowColor, 14, false);
+        if (typeof wkLawKill === 'function') wkLawKill('bat'); spawnParticles(b.x, b.y, getCurrentSword().glowColor, 14, false);
         bats.splice(i, 1);
       }
     }
@@ -16443,60 +16444,188 @@ function renderBrewGrid() {
   syncBattleHudButtons();
 })();
 
-
 /* SPLIT16 */
 // ==========================================
-// 1. 醸造素材・ポーションの高精細化＆絶大効果
+// 0. 共通描画ヘルパーの安全フォールバック
+// ==========================================
+(function () {
+  if (typeof window.INK3 === 'undefined') window.INK3 = '#1E1E24';
+  if (typeof window.RAR === 'undefined') {
+    window.RAR = [
+      { k: 'N', col: '#94A3B8', w: 55 },
+      { k: 'R', col: '#38BDF8', w: 30 },
+      { k: 'SR', col: '#C084FC', w: 12 },
+      { k: 'SSR', col: '#FACC15', w: 3 }
+    ];
+  }
+  if (typeof window.gRR !== 'function') {
+    window.gRR = function (c, x, y, w, h, r) {
+      c.beginPath();
+      if (c.roundRect) {
+        c.roundRect(x, y, w, h, r);
+      } else {
+        c.moveTo(x + r, y);
+        c.lineTo(x + w - r, y);
+        c.quadraticCurveTo(x + w, y, x + w, y + r);
+        c.lineTo(x + w, y + h - r);
+        c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        c.lineTo(x + r, y + h);
+        c.quadraticCurveTo(x, y + h, x, y + h - r);
+        c.lineTo(x, y + r);
+        c.quadraticCurveTo(x, y, x + r, y);
+        c.closePath();
+      }
+    };
+  }
+  if (typeof window.gCrystal !== 'function') {
+    window.gCrystal = function (c, x, y, r, col, blur) {
+      c.save();
+      c.translate(x, y);
+      if (blur) { c.shadowColor = col; c.shadowBlur = blur; }
+      c.fillStyle = col;
+      c.strokeStyle = window.INK3;
+      c.lineWidth = 0.08;
+      c.beginPath();
+      c.moveTo(0, -r);
+      c.lineTo(r * 0.65, 0);
+      c.lineTo(0, r);
+      c.lineTo(-r * 0.65, 0);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.restore();
+    };
+  }
+  if (typeof window.gWrap !== 'function') {
+    window.gWrap = function (c, text, maxW) {
+      const lines = [];
+      let cur = '';
+      for (const ch of String(text || '')) {
+        if (c.measureText(cur + ch).width > maxW && cur.length > 0) {
+          lines.push(cur);
+          cur = ch;
+        } else {
+          cur += ch;
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines;
+    };
+  }
+  if (typeof window.shade !== 'function') {
+    window.shade = function (hex, amt) {
+      const n = parseInt(String(hex).replace('#', ''), 16);
+      if (isNaN(n)) return hex;
+      const clamp = v => Math.max(0, Math.min(255, v));
+      const r = clamp(((n >> 16) & 255) + Math.round(255 * amt));
+      const g = clamp(((n >> 8) & 255) + Math.round(255 * amt));
+      const b = clamp((n & 255) + Math.round(255 * amt));
+      return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+    };
+  }
+})();
+
+
+// ==========================================
+// 1. 醸造素材・ポーションの高精細化＆高級化＆絶大効果
 // ==========================================
 (function () {
   if (typeof BREW_MATERIALS !== 'undefined') {
     const HIGH_MATS = {
       herb: {
-        svg: '<svg viewBox="0 0 48 48"><defs><linearGradient id="gHerb" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#BBF7D0"/><stop offset="50%" stop-color="#22C55E"/><stop offset="100%" stop-color="#14532D"/></linearGradient></defs><path d="M24 42V13" stroke="#15803D" stroke-width="3.5" stroke-linecap="round"/><path d="M24 32C12 32 8 20 11 13C18 13 24 20 24 32Z" fill="url(#gHerb)" stroke="#1E1E24" stroke-width="2"/><path d="M24 25C36 25 40 13 37 6C30 6 24 13 24 25Z" fill="url(#gHerb)" stroke="#1E1E24" stroke-width="2"/><path d="M24 16C18 9 20 4 24 3C28 4 30 9 24 16Z" fill="#86EFAC" stroke="#1E1E24" stroke-width="2"/><circle cx="17" cy="19" r="1.8" fill="#FFFFFF" opacity="0.8"/><circle cx="31" cy="13" r="1.8" fill="#FFFFFF" opacity="0.8"/></svg>'
+        name: '霊峰の千年薬草',
+        rarity: '希少霊材',
+        svg: '<svg viewBox="0 0 48 48"><defs><linearGradient id="gHerb" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FEF08A"/><stop offset="35%" stop-color="#22C55E"/><stop offset="100%" stop-color="#14532D"/></linearGradient></defs><circle cx="24" cy="24" r="20" fill="none" stroke="#FACC15" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/><path d="M24 42V13" stroke="#15803D" stroke-width="3.5" stroke-linecap="round"/><path d="M24 32C12 32 8 20 11 13C18 13 24 20 24 32Z" fill="url(#gHerb)" stroke="#1E1E24" stroke-width="2"/><path d="M24 25C36 25 40 13 37 6C30 6 24 13 24 25Z" fill="url(#gHerb)" stroke="#1E1E24" stroke-width="2"/><path d="M24 16C18 9 20 4 24 3C28 4 30 9 24 16Z" fill="#FEF08A" stroke="#1E1E24" stroke-width="2"/><circle cx="17" cy="19" r="2" fill="#FFFFFF" opacity="0.9"/><circle cx="31" cy="13" r="2" fill="#FFFFFF" opacity="0.9"/></svg>'
       },
       dew: {
-        svg: '<svg viewBox="0 0 48 48"><defs><radialGradient id="gDew" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="35%" stop-color="#7DD3FC"/><stop offset="80%" stop-color="#0284C7"/><stop offset="100%" stop-color="#0C4A6E"/></radialGradient></defs><path d="M24 5C24 5 9 22 9 31.5C9 39.5 15.7 45 24 45C32.3 45 39 39.5 39 31.5C39 22 24 5 24 5Z" fill="url(#gDew)" stroke="#1E1E24" stroke-width="2.4"/><ellipse cx="18" cy="26" rx="3" ry="6" transform="rotate(-20 18 26)" fill="#FFFFFF" opacity="0.85"/><circle cx="29" cy="36" r="2.2" fill="#BAE6FD" opacity="0.7"/></svg>'
+        name: '月下美人の朝露',
+        rarity: '希少霊水',
+        svg: '<svg viewBox="0 0 48 48"><defs><radialGradient id="gDew" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="35%" stop-color="#7DD3FC"/><stop offset="80%" stop-color="#0284C7"/><stop offset="100%" stop-color="#0C4A6E"/></radialGradient></defs><circle cx="24" cy="26" r="19" fill="none" stroke="#BAE6FD" stroke-width="1" stroke-dasharray="2 3" opacity="0.75"/><path d="M24 5C24 5 9 22 9 31.5C9 39.5 15.7 45 24 45C32.3 45 39 39.5 39 31.5C39 22 24 5 24 5Z" fill="url(#gDew)" stroke="#1E1E24" stroke-width="2.4"/><ellipse cx="18" cy="26" rx="3" ry="6" transform="rotate(-20 18 26)" fill="#FFFFFF" opacity="0.9"/><circle cx="29" cy="36" r="2.4" fill="#FEF08A" opacity="0.85"/></svg>'
       },
       shroom: {
-        svg: '<svg viewBox="0 0 48 48"><defs><radialGradient id="gShroom" cx="40%" cy="25%" r="75%"><stop offset="0%" stop-color="#F3E8FF"/><stop offset="45%" stop-color="#9333EA"/><stop offset="100%" stop-color="#3B0764"/></radialGradient></defs><path d="M18 25H30L32 42H16L18 25Z" fill="#F1F5F9" stroke="#1E1E24" stroke-width="2.2"/><path d="M6 27C6 13 14 6 24 6C34 6 42 13 42 27C32 29 16 29 6 27Z" fill="url(#gShroom)" stroke="#1E1E24" stroke-width="2.4"/><circle cx="16" cy="17" r="3.4" fill="#FEF08A"/><circle cx="30" cy="15" r="3" fill="#FEF08A"/><circle cx="24" cy="22" r="2.4" fill="#DDD6FE"/><circle cx="12" cy="23" r="1.8" fill="#DDD6FE"/></svg>'
+        name: '深淵の夜光霊茸',
+        rarity: '特級霊材',
+        svg: '<svg viewBox="0 0 48 48"><defs><radialGradient id="gShroom" cx="40%" cy="25%" r="75%"><stop offset="0%" stop-color="#F3E8FF"/><stop offset="45%" stop-color="#9333EA"/><stop offset="100%" stop-color="#3B0764"/></radialGradient></defs><path d="M18 25H30L32 42H16L18 25Z" fill="#FEF9C3" stroke="#1E1E24" stroke-width="2.2"/><path d="M6 27C6 13 14 6 24 6C34 6 42 13 42 27C32 29 16 29 6 27Z" fill="url(#gShroom)" stroke="#1E1E24" stroke-width="2.4"/><circle cx="16" cy="17" r="3.4" fill="#FEF08A"/><circle cx="30" cy="15" r="3" fill="#FEF08A"/><circle cx="24" cy="22" r="2.4" fill="#DDD6FE"/><circle cx="12" cy="23" r="1.8" fill="#DDD6FE"/></svg>'
       },
       ember: {
-        svg: '<svg viewBox="0 0 48 48"><defs><linearGradient id="gEmber" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#991B1B"/><stop offset="45%" stop-color="#F97316"/><stop offset="100%" stop-color="#FEF08A"/></linearGradient></defs><path d="M11 38C9 25 22 22 20 8C29 11 35 20 31 31C36 27 39 20 37 13C44 22 40 41 22 43C15 43 12 41 11 38Z" fill="url(#gEmber)" stroke="#1E1E24" stroke-width="2.2"/><path d="M18 38C17 30 24 27 24 19C29 23 31 31 24 38Z" fill="#FEF9C3"/></svg>'
+        name: '獄炎蜥蜴の黄金尾',
+        rarity: '特級霊材',
+        svg: '<svg viewBox="0 0 48 48"><defs><linearGradient id="gEmber" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#991B1B"/><stop offset="45%" stop-color="#F97316"/><stop offset="100%" stop-color="#FEF08A"/></linearGradient></defs><path d="M11 38C9 25 22 22 20 8C29 11 35 20 31 31C36 27 39 20 37 13C44 22 40 41 22 43C15 43 12 41 11 38Z" fill="url(#gEmber)" stroke="#1E1E24" stroke-width="2.2"/><path d="M18 38C17 30 24 27 24 19C29 23 31 31 24 38Z" fill="#FFFFFF"/></svg>'
       },
       scale: {
-        svg: '<svg viewBox="0 0 48 48"><defs><linearGradient id="gScale" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FECDD3"/><stop offset="40%" stop-color="#E11D48"/><stop offset="100%" stop-color="#4C0519"/></linearGradient></defs><polygon points="24,3 41,15 37,36 24,45 11,36 7,15" fill="url(#gScale)" stroke="#1E1E24" stroke-width="2.4"/><polygon points="24,9 34,17 31,32 24,39 17,32 14,17" fill="#FB7185" opacity="0.65"/><polygon points="24,3 30,17 24,25 18,17" fill="#FFE4E6" opacity="0.75"/><line x1="24" y1="3" x2="24" y2="45" stroke="#1E1E24" stroke-width="1.6"/></svg>'
+        name: '紅蓮古竜の帝王鱗',
+        rarity: '秘宝霊材',
+        svg: '<svg viewBox="0 0 48 48"><defs><linearGradient id="gScale" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FEF08A"/><stop offset="35%" stop-color="#E11D48"/><stop offset="100%" stop-color="#4C0519"/></linearGradient></defs><polygon points="24,3 41,15 37,36 24,45 11,36 7,15" fill="url(#gScale)" stroke="#FACC15" stroke-width="2.4"/><polygon points="24,9 34,17 31,32 24,39 17,32 14,17" fill="#FB7185" opacity="0.65"/><polygon points="24,3 30,17 24,25 18,17" fill="#FFE4E6" opacity="0.8"/><line x1="24" y1="3" x2="24" y2="45" stroke="#1E1E24" stroke-width="1.6"/></svg>'
       },
       stardust: {
-        svg: '<svg viewBox="0 0 48 48"><defs><radialGradient id="gStar" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="45%" stop-color="#FACC15"/><stop offset="100%" stop-color="#B45309"/></radialGradient></defs><polygon points="24,2 29,16 45,16 32,26 37,42 24,32 11,42 16,26 3,16 19,16" fill="url(#gStar)" stroke="#1E1E24" stroke-width="2.2"/><polygon points="24,9 27,18 37,18 29,24 32,34 24,28 16,34 19,24 11,18 21,18" fill="#FEF9C3"/><circle cx="24" cy="22" r="4" fill="#FFFFFF"/></svg>'
+        name: '天球の星屑結晶',
+        rarity: '伝説霊材',
+        svg: '<svg viewBox="0 0 48 48"><defs><radialGradient id="gStar" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="45%" stop-color="#FACC15"/><stop offset="100%" stop-color="#B45309"/></radialGradient></defs><circle cx="24" cy="24" r="21" fill="none" stroke="#FACC15" stroke-width="1.2" opacity="0.8"/><polygon points="24,2 29,16 45,16 32,26 37,42 24,32 11,42 16,26 3,16 19,16" fill="url(#gStar)" stroke="#1E1E24" stroke-width="2.2"/><polygon points="24,9 27,18 37,18 29,24 32,34 24,28 16,34 19,24 11,18 21,18" fill="#FEF9C3"/><circle cx="24" cy="22" r="4" fill="#FFFFFF"/></svg>'
       }
     };
     BREW_MATERIALS.forEach(m => {
-      if (HIGH_MATS[m.id]) m.svg = HIGH_MATS[m.id].svg;
+      if (HIGH_MATS[m.id]) {
+        m.svg = HIGH_MATS[m.id].svg;
+        m.name = HIGH_MATS[m.id].name;
+        m.rarity = HIGH_MATS[m.id].rarity;
+      }
     });
   }
 
   if (typeof POTION_TYPES !== 'undefined') {
     const OP_POTIONS = {
       swift_brew: {
-        desc: (lv) => `[絶大] 発動時超高速上昇(無敵)＋${12 + lv * 3}秒間 回転待機ゼロ連打＆超加速`
+        name: '極上・疾風天翔霊薬',
+        short: '極上・疾風霊薬',
+        sellValue: 350,
+        desc: (lv) => `[特級霊薬] 超高速上昇(無敵)＋${12 + lv * 3}秒間 回転待機ゼロ連打＆神速上昇`
       },
       gold_brew: {
-        desc: (lv) => `[絶大] 即コイン+${lv * 50}枚＋${14 + lv * 3}秒間 コイン${3 + lv}倍＆全画面自動吸引`
+        name: '黄金招来ノ秘酒',
+        short: '黄金招来ノ秘酒',
+        sellValue: 400,
+        desc: (lv) => `[特級霊薬] 即コイン+${lv * 60}枚＋${14 + lv * 3}秒間 コイン${3 + lv}倍＆全画面自動吸引`
       },
       slayer_brew: {
-        desc: (lv) => `[絶大] 発動時画面内の敵全滅＋${14 + lv * 3}秒間 常時回転無敵刃＆ボス反射2倍`
+        name: '覇王鬼神ノ霊丹',
+        short: '覇王鬼神ノ霊丹',
+        sellValue: 450,
+        desc: (lv) => `[特級霊薬] 発動時画面内の敵全滅＋${14 + lv * 3}秒間 常時回転無敵刃＆ボス反射2倍`
       },
       guardian_brew: {
-        desc: (lv) => `[絶大] ${lv + 2}回の黄金聖壁展開（被弾時に敵弾全消去＋超反撃ジャンプ）`
+        name: '天照黄金聖壁薬',
+        short: '天照黄金聖壁薬',
+        sellValue: 500,
+        desc: (lv) => `[特級霊薬] ${lv + 2}回の黄金聖壁展開（被弾時に敵弾全消去＋超反撃ジャンプ）`
       }
     };
     POTION_TYPES.forEach(p => {
-      if (OP_POTIONS[p.id]) p.desc = OP_POTIONS[p.id].desc;
+      if (OP_POTIONS[p.id]) {
+        p.name = OP_POTIONS[p.id].name;
+        p.short = OP_POTIONS[p.id].short;
+        p.desc = OP_POTIONS[p.id].desc;
+        if (typeof p.sell === 'number') p.sell = OP_POTIONS[p.id].sellValue;
+      }
+    });
+  }
+
+  if (typeof brewSave !== 'undefined' && Array.isArray(brewSave.potions)) {
+    const shortMap = {
+      swift_brew: '極上・疾風霊薬',
+      gold_brew: '黄金招来ノ秘酒',
+      slayer_brew: '覇王鬼神ノ霊丹',
+      guardian_brew: '天照黄金聖壁薬'
+    };
+    brewSave.potions.forEach(p => {
+      if (shortMap[p.typeId]) {
+        p.short = `${shortMap[p.typeId]} Lv.${p.lv || 1}`;
+      }
     });
   }
 
   window.useBattlePotion = function () {
     if (gameState !== 'playing') return;
+    if (typeof getEquippedPotion !== 'function' || typeof brewSave === 'undefined') return;
     const pot = getEquippedPotion();
     if (!pot) return;
 
@@ -16504,7 +16633,7 @@ function renderBrewGrid() {
     if (idx !== -1) brewSave.potions.splice(idx, 1);
     const nextSame = brewSave.potions.find(p => p.typeId === pot.typeId) || brewSave.potions[0] || null;
     brewSave.equippedUid = nextSame ? nextSame.uid : null;
-    saveBrew();
+    if (typeof saveBrew === 'function') saveBrew();
 
     const lv = pot.lv;
     shakeTime = 14;
@@ -16515,9 +16644,10 @@ function renderBrewGrid() {
       player.spinTimer = Math.max(player.spinTimer, 45);
       activePotionBuff = { typeId: 'swift_brew', lv, frames: (12 + lv * 3) * 60, shield: 0 };
     } else if (pot.typeId === 'gold_brew') {
-      stageCoins += lv * 50;
+      stageCoins += lv * 60;
       activePotionBuff = { typeId: 'gold_brew', lv, frames: (14 + lv * 3) * 60, shield: 0 };
     } else if (pot.typeId === 'slayer_brew') {
+      if (typeof wkLawSweep === 'function') wkLawSweep(false);
       if (typeof bats !== 'undefined') bats.length = 0;
       if (typeof birds !== 'undefined') birds.length = 0;
       if (typeof ambusherEnemies !== 'undefined') ambusherEnemies.length = 0;
@@ -16535,78 +16665,82 @@ function renderBrewGrid() {
     }
   };
 
-  const prevUpdate16 = update;
-  update = function () {
-    const coinsBefore = stageCoins;
-    prevUpdate16();
-    if (gameState !== 'playing' || !activePotionBuff) return;
+  if (typeof update === 'function') {
+    const prevUpdate16 = update;
+    update = function () {
+      const coinsBefore = stageCoins;
+      prevUpdate16();
+      if (gameState !== 'playing' || typeof activePotionBuff === 'undefined' || !activePotionBuff) return;
 
-    const lv = activePotionBuff.lv;
-    const pCx = player.x + player.size / 2;
-    const pCy = player.y + player.size / 2;
+      const lv = activePotionBuff.lv;
+      const pCx = player.x + player.size / 2;
+      const pCy = player.y + player.size / 2;
 
-    if (activePotionBuff.typeId === 'swift_brew') {
-      player.lockoutTimer = 0;
-      if (player.vy < 0) player.vy -= 0.14;
-      if (Math.random() < 0.45 && typeof spawnParticles === 'function') {
-        spawnParticles(pCx, pCy, '#38BDF8', 2, false);
-      }
-    } else if (activePotionBuff.typeId === 'gold_brew') {
-      if (stageCoins > coinsBefore) {
-        const diff = stageCoins - coinsBefore;
-        stageCoins += diff * (1 + lv);
-      }
-      if (typeof coins !== 'undefined') {
-        for (let i = 0; i < coins.length; i++) {
-          const c = coins[i];
-          if (c.collected) continue;
-          const dx = pCx - c.x;
-          const dy = pCy - c.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < 460 && dist > 1) {
-            c.x += (dx / dist) * 14;
-            c.y += (dy / dist) * 14;
+      if (activePotionBuff.typeId === 'swift_brew') {
+        player.lockoutTimer = 0;
+        if (player.vy < 0) player.vy -= 0.14;
+        if (Math.random() < 0.45 && typeof spawnParticles === 'function') {
+          spawnParticles(pCx, pCy, '#38BDF8', 2, false);
+        }
+      } else if (activePotionBuff.typeId === 'gold_brew') {
+        if (stageCoins > coinsBefore) {
+          const diff = stageCoins - coinsBefore;
+          stageCoins += diff * (1 + lv);
+        }
+        if (typeof coins !== 'undefined') {
+          for (let i = 0; i < coins.length; i++) {
+            const c = coins[i];
+            if (c.collected) continue;
+            const dx = pCx - c.x;
+            const dy = pCy - c.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 460 && dist > 1) {
+              c.x += (dx / dist) * 14;
+              c.y += (dy / dist) * 14;
+            }
           }
         }
+        if (Math.random() < 0.35 && typeof spawnParticles === 'function') {
+          spawnParticles(pCx, pCy, '#FACC15', 2, false);
+        }
+      } else if (activePotionBuff.typeId === 'slayer_brew') {
+        player.spinTimer = Math.max(player.spinTimer, 18);
+        player.lockoutTimer = 0;
+        if (Math.random() < 0.4 && typeof spawnParticles === 'function') {
+          spawnParticles(pCx, pCy, '#F43F5E', 2, false);
+        }
       }
-      if (Math.random() < 0.35 && typeof spawnParticles === 'function') {
-        spawnParticles(pCx, pCy, '#FACC15', 2, false);
-      }
-    } else if (activePotionBuff.typeId === 'slayer_brew') {
-      player.spinTimer = Math.max(player.spinTimer, 18);
-      player.lockoutTimer = 0;
-      if (Math.random() < 0.4 && typeof spawnParticles === 'function') {
-        spawnParticles(pCx, pCy, '#F43F5E', 2, false);
-      }
-    }
-  };
+    };
+  }
 
-  const prevShowResult16 = showResult;
-  showResult = function (isClear) {
-    if (!isClear && gameState === 'playing' && activePotionBuff && activePotionBuff.shield > 0) {
-      activePotionBuff.shield--;
-      if (activePotionBuff.shield <= 0) activePotionBuff = null;
-      player.vy = -18;
-      player.spinTimer = 45;
-      shakeTime = 16;
-      if (typeof bats !== 'undefined') bats.length = 0;
-      if (typeof birds !== 'undefined') birds.length = 0;
-      if (typeof projectiles !== 'undefined') projectiles.length = 0;
-      if (typeof bossLasers !== 'undefined') bossLasers.length = 0;
-      if (typeof playSound === 'function') playSound('clash');
-      if (typeof spawnParticles === 'function') {
-        spawnParticles(player.x + player.size / 2, player.y + player.size / 2, '#34D399', 45, false);
+  if (typeof showResult === 'function') {
+    const prevShowResult16 = showResult;
+    showResult = function (isClear) {
+      if (!isClear && gameState === 'playing' && typeof activePotionBuff !== 'undefined' && activePotionBuff && activePotionBuff.shield > 0) {
+        activePotionBuff.shield--;
+        if (activePotionBuff.shield <= 0) activePotionBuff = null;
+        player.vy = -18;
+        player.spinTimer = 45;
+        shakeTime = 16;
+        if (typeof bats !== 'undefined') bats.length = 0;
+        if (typeof birds !== 'undefined') birds.length = 0;
+        if (typeof projectiles !== 'undefined') projectiles.length = 0;
+        if (typeof bossLasers !== 'undefined') bossLasers.length = 0;
+        if (typeof playSound === 'function') playSound('clash');
+        if (typeof spawnParticles === 'function') {
+          spawnParticles(player.x + player.size / 2, player.y + player.size / 2, '#34D399', 45, false);
+        }
+        return;
       }
-      return;
-    }
-    prevShowResult16(isClear);
-  };
+      prevShowResult16(isClear);
+    };
+  }
 
   if (typeof draw === 'function') {
     const prevDraw16 = draw;
     draw = function () {
       prevDraw16();
-      if (gameState !== 'playing' || !activePotionBuff) return;
+      if (gameState !== 'playing' || typeof activePotionBuff === 'undefined' || !activePotionBuff) return;
       const pCx = player.x + player.size / 2;
       const pCy = player.y + player.size / 2 - cameraY;
       const colMap = {
@@ -16641,7 +16775,166 @@ function renderBrewGrid() {
 
 
 // ==========================================
-// 2. 更衣室（CURRENT EQUIP クリックで開く）＋ 工房 ＋ 称号
+// 2. ステージ内の素材ドロップ抑制＆確率低下＋高級獲得バナー
+// ==========================================
+(function () {
+  const STAGE_MAT_CONFIG = {
+    dropRateMultiplier: 0.32,
+    maxPerNormalStage: 1,
+    maxPerBossStage: 2
+  };
+
+  let stageDroppedMatCount = 0;
+  let luxuryBanner = null;
+
+  function showLuxuryMatBanner(matId) {
+    let matObj = null;
+    if (typeof BREW_MATERIALS !== 'undefined') {
+      matObj = BREW_MATERIALS.find(m => m.id === matId);
+    }
+    const name = matObj ? matObj.name : '希少霊材';
+    const rarity = (matObj && matObj.rarity) ? matObj.rarity : '特級霊材';
+    luxuryBanner = { name, rarity, timer: 135 };
+    if (typeof spawnParticles === 'function' && typeof player !== 'undefined') {
+      spawnParticles(player.x + player.size / 2, player.y + player.size / 2, '#FACC15', 24, false);
+    }
+  }
+
+  function pruneStageMaterialDrops() {
+    stageDroppedMatCount = 0;
+    luxuryBanner = null;
+
+    const isBoss = (typeof currentBoss !== 'undefined' && currentBoss !== null);
+    const maxCap = isBoss ? STAGE_MAT_CONFIG.maxPerBossStage : STAGE_MAT_CONFIG.maxPerNormalStage;
+
+    const dropArrays = [];
+    if (typeof window.brewDrops !== 'undefined' && Array.isArray(window.brewDrops)) dropArrays.push(window.brewDrops);
+    if (typeof window.matDrops !== 'undefined' && Array.isArray(window.matDrops)) dropArrays.push(window.matDrops);
+    if (typeof window.materialDrops !== 'undefined' && Array.isArray(window.materialDrops)) dropArrays.push(window.materialDrops);
+
+    dropArrays.forEach(arr => {
+      for (let i = arr.length - 1; i >= 0; i--) {
+        if (Math.random() > STAGE_MAT_CONFIG.dropRateMultiplier) {
+          arr.splice(i, 1);
+        }
+      }
+      while (arr.length > maxCap) {
+        arr.splice(Math.floor(Math.random() * arr.length), 1);
+      }
+    });
+  }
+
+  if (typeof startGame === 'function') {
+    const prevStartGame16 = startGame;
+    startGame = function () {
+      const r = prevStartGame16.apply(this, arguments);
+      pruneStageMaterialDrops();
+      return r;
+    };
+  }
+
+  ['tryDropBrewMat', 'spawnBrewDrop', 'dropBrewMaterial', 'grantRandomBrewMat'].forEach(fnName => {
+    if (typeof window[fnName] !== 'function') return;
+    const origFn = window[fnName];
+    window[fnName] = function () {
+      const isBoss = (typeof currentBoss !== 'undefined' && currentBoss !== null);
+      const maxCap = isBoss ? STAGE_MAT_CONFIG.maxPerBossStage : STAGE_MAT_CONFIG.maxPerNormalStage;
+
+      if (stageDroppedMatCount >= maxCap) return;
+      if (Math.random() > STAGE_MAT_CONFIG.dropRateMultiplier) return;
+
+      const beforeTotal = (typeof brewSave !== 'undefined' && brewSave.mats)
+        ? Object.values(brewSave.mats).reduce((a, b) => a + (b || 0), 0)
+        : 0;
+
+      const res = origFn.apply(this, arguments);
+
+      const afterTotal = (typeof brewSave !== 'undefined' && brewSave.mats)
+        ? Object.values(brewSave.mats).reduce((a, b) => a + (b || 0), 0)
+        : 0;
+
+      if (afterTotal > beforeTotal || res) {
+        stageDroppedMatCount++;
+      }
+      return res;
+    };
+  });
+
+  if (typeof brewSave !== 'undefined' && brewSave.mats) {
+    const rawMats = brewSave.mats;
+    brewSave.mats = new Proxy(rawMats, {
+      set(target, prop, value) {
+        const prev = target[prop] || 0;
+        target[prop] = value;
+        if (typeof gameState !== 'undefined' && gameState === 'playing' && value > prev) {
+          const isBoss = (typeof currentBoss !== 'undefined' && currentBoss !== null);
+          const maxCap = isBoss ? STAGE_MAT_CONFIG.maxPerBossStage : STAGE_MAT_CONFIG.maxPerNormalStage;
+          if (stageDroppedMatCount < maxCap) {
+            stageDroppedMatCount++;
+            showLuxuryMatBanner(String(prop));
+          } else {
+            target[prop] = prev;
+          }
+        }
+        return true;
+      }
+    });
+  }
+
+  if (typeof draw === 'function') {
+    const prevDrawBanner16 = draw;
+    draw = function () {
+      prevDrawBanner16();
+      if (!luxuryBanner || luxuryBanner.timer <= 0) return;
+      luxuryBanner.timer--;
+
+      const alpha = luxuryBanner.timer < 20
+        ? luxuryBanner.timer / 20
+        : (luxuryBanner.timer > 120 ? (135 - luxuryBanner.timer) / 15 : 1);
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      const bw = 276, bh = 54;
+      const bx = (canvas.width - bw) / 2;
+      const by = 82;
+
+      const bg = ctx.createLinearGradient(bx, by, bx, by + bh);
+      bg.addColorStop(0, '#090D16');
+      bg.addColorStop(0.5, '#1E1B2E');
+      bg.addColorStop(1, '#090D16');
+      ctx.fillStyle = bg;
+      ctx.shadowColor = 'rgba(250, 204, 21, 0.55)';
+      ctx.shadowBlur = 16;
+      gRR(ctx, bx, by, bw, bh, 6);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.strokeStyle = '#FACC15';
+      ctx.lineWidth = 2.5;
+      gRR(ctx, bx, by, bw, bh, 6);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.45)';
+      ctx.lineWidth = 1;
+      gRR(ctx, bx + 4, by + 4, bw - 8, bh - 8, 4);
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = '900 10px "M PLUS Rounded 1c", sans-serif';
+      ctx.fillStyle = '#FACC15';
+      ctx.fillText(`✦ ${luxuryBanner.rarity} 獲得 ✦`, canvas.width / 2, by + 20);
+
+      ctx.font = '900 15px "M PLUS Rounded 1c", sans-serif';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(luxuryBanner.name, canvas.width / 2, by + 41);
+      ctx.restore();
+    };
+  }
+})();
+
+
+// ==========================================
+// 3. 更衣室（CURRENT EQUIP クリックで開く）＋ 工房 ＋ 称号
 // ==========================================
 (function () {
   const wrapper = document.getElementById('game-wrapper');
@@ -16653,7 +16946,7 @@ function renderBrewGrid() {
     { id: 'rookie', name: '雲上の駆け出し', cond: 'Record 100m到達（案）', buff: 'ジャンプ力微増（案）' },
     { id: 'sky_lord', name: '天空の覇者', cond: 'Record 300m到達（案）', buff: '獲得コイン+5%（案）' },
     { id: 'sword_saint', name: '一閃の剣豪', cond: '回転攻撃で累計100体撃破（案）', buff: '回転時間延長（案）' },
-    { id: 'alchemist', name: '見習い錬金術師', cond: 'ポーション累計5回醸造（案）', buff: '素材ドロップ率UP（案）' },
+    { id: 'alchemist', name: '秘伝の宮廷錬金師', cond: '特級霊薬累計5回醸造（案）', buff: '霊材ドロップ率UP（案）' },
     { id: 'relic_hunter', name: '秘宝コレクター', cond: '秘宝ガチャ累計20回（案）', buff: 'レア出現率UP（案）' }
   ];
 
@@ -16678,6 +16971,9 @@ function renderBrewGrid() {
     updateTitleEquipTag();
   }
 
+  const oldWd = document.getElementById('screen-wardrobe');
+  if (oldWd) oldWd.remove();
+
   const wdScreen = document.createElement('div');
   wdScreen.id = 'screen-wardrobe';
   wdScreen.className = 'overlay hidden';
@@ -16692,7 +16988,7 @@ function renderBrewGrid() {
     </div>
     <div id="wd-subtabs" class="wd-subtabs hidden">
       <button id="wd-sub-ench" class="wd-subtab active">エンチャント付与</button>
-      <button id="wd-sub-brew" class="wd-subtab">ポーション醸造</button>
+      <button id="wd-sub-brew" class="wd-subtab">特級霊薬醸造</button>
     </div>
     <div id="wd-body" class="wd-body"></div>
     <button id="wd-back-btn" class="btn btn-back" style="width:100%;max-width:340px;">タイトルへ戻る</button>
@@ -16721,7 +17017,7 @@ function renderBrewGrid() {
         <div>衣装: <span style="color:#38BDF8;">${sk ? sk.name : '忍者'}</span></div>
         <div>武器: <span style="color:#FB7185;">${sw ? sw.name : '木刀'}</span></div>
         <div>忍具: <span style="color:#FACC15;">${tl ? tl.name : 'なし'}</span></div>
-        <div>霊薬: <span style="color:#4ADE80;">${pot ? pot.short : 'なし'}</span></div>
+        <div>霊薬: <span style="color:#FDE047;">${pot ? pot.short : 'なし'}</span></div>
       </div>
     `;
   }
@@ -16807,11 +17103,11 @@ function renderBrewGrid() {
     if (typeof brewSave !== 'undefined') {
       const sec = document.createElement('div');
       sec.className = 'wd-sec';
-      sec.innerHTML = '<div class="wd-sec-title"><span>ポーション（バトル中消費）</span><span style="font-size:10px;color:#64748B;">工房で醸造</span></div>';
+      sec.innerHTML = '<div class="wd-sec-title"><span>特級霊薬（バトル中消費）</span><span style="font-size:10px;color:#B45309;">希少霊材で醸造</span></div>';
       if (!brewSave.potions.length) {
         const emp = document.createElement('div');
         emp.style.cssText = 'font-size:11px;color:#64748B;font-weight:800;';
-        emp.textContent = '所持ポーションがありません。「工房」タブで醸造できます。';
+        emp.textContent = '所持霊薬がありません。「工房」タブの特級霊薬醸造で調合できます。';
         sec.appendChild(emp);
       } else {
         const grid = document.createElement('div');
@@ -16820,10 +17116,11 @@ function renderBrewGrid() {
           const isEq = brewSave.equippedUid === p.uid;
           const btn = document.createElement('div');
           btn.className = 'wd-chip' + (isEq ? ' eq' : '');
-          btn.innerHTML = `<span>${p.short}</span><span style="font-size:9px;color:#475569;">${isEq ? '装備中' : 'タップで装備'}</span>`;
+          btn.style.borderColor = isEq ? '#D97706' : '#1E1E24';
+          btn.innerHTML = `<span style="color:#92400E;">✦ ${p.short}</span><span style="font-size:9px;color:#475569;">${isEq ? '装備中' : 'タップで装備'}</span>`;
           btn.onclick = () => {
             brewSave.equippedUid = isEq ? null : p.uid;
-            saveBrew();
+            if (typeof saveBrew === 'function') saveBrew();
             if (typeof playSound === 'function') playSound('kick');
             renderWardrobe();
           };
@@ -16943,29 +17240,27 @@ function renderBrewGrid() {
   }
 
   window.openWardrobe = function () {
-    screenTitle.classList.add('hidden');
+    if (typeof screenTitle !== 'undefined' && screenTitle) screenTitle.classList.add('hidden');
     wdScreen.classList.remove('hidden');
     if (typeof playSound === 'function') playSound('kick');
     renderWardrobe();
   };
 
   titleEquipTag.addEventListener('click', openWardrobe);
-
   document.getElementById('wd-tab-equip').addEventListener('click', () => { wdTab = 'equip'; renderWardrobe(); });
   document.getElementById('wd-tab-workshop').addEventListener('click', () => { wdTab = 'workshop'; renderWardrobe(); });
   document.getElementById('wd-tab-titles').addEventListener('click', () => { wdTab = 'titles'; renderWardrobe(); });
   document.getElementById('wd-sub-ench').addEventListener('click', () => { wdWorkshopSub = 'ench'; renderWardrobe(); });
   document.getElementById('wd-sub-brew').addEventListener('click', () => { wdWorkshopSub = 'brew'; renderWardrobe(); });
-
   document.getElementById('wd-back-btn').addEventListener('click', () => {
     wdScreen.classList.add('hidden');
-    backToTitle();
+    if (typeof backToTitle === 'function') backToTitle();
   });
 })();
 
 
 // ==========================================
-// 3. 忍具・秘宝ガチャ 独立演出＆高グラフィック描画
+// 4. 忍具・秘宝ガチャ 独立演出＆高グラフィック描画
 // ==========================================
 (function () {
   const wrapper = document.getElementById('game-wrapper');
@@ -16988,15 +17283,15 @@ function renderBrewGrid() {
   const okBtn = document.getElementById('treasure-gacha-ok');
 
   const TREASURE_POOL = [
-    { r: 0, kind: 'mat', id: 'herb_set', name: '薬草・朝露セット', sub: '醸造素材 ×3', col: '#4ADE80',
-      desc: '薬草3個と朝露の水3個の詰め合わせ。基本の調合に使用。',
-      grant: () => { brewSave.mats.herb = (brewSave.mats.herb || 0) + 3; brewSave.mats.dew = (brewSave.mats.dew || 0) + 3; } },
-    { r: 0, kind: 'mat', id: 'shroom_pack', name: '夜光茸の群生', sub: '希少素材 ×2', col: '#A78BFA',
-      desc: '暗所で淡く発光する夜光茸2個。黄金招来の秘薬の材料。',
-      grant: () => { brewSave.mats.shroom = (brewSave.mats.shroom || 0) + 2; } },
-    { r: 0, kind: 'mat', id: 'ember_pack', name: '火蜥蜴の尾', sub: '希少素材 ×2', col: '#FB923C',
-      desc: '熱を帯びた火蜥蜴の尾2個。鬼神剛力の霊薬の材料。',
-      grant: () => { brewSave.mats.ember = (brewSave.mats.ember || 0) + 2; } },
+    { r: 0, kind: 'mat', id: 'herb_set', name: '霊峰薬草・朝露セット', sub: '希少霊材 ×2', col: '#4ADE80',
+      desc: '霊峰の千年薬草2個と月下美人の朝露2個の高級霊材セット。',
+      grant: () => { if (typeof brewSave !== 'undefined') { brewSave.mats.herb = (brewSave.mats.herb || 0) + 2; brewSave.mats.dew = (brewSave.mats.dew || 0) + 2; } } },
+    { r: 0, kind: 'mat', id: 'shroom_pack', name: '深淵の夜光霊茸', sub: '特級霊材 ×1', col: '#A78BFA',
+      desc: '深淵で淡く発光する希少霊茸1個。黄金招来ノ秘酒の核となる霊材。',
+      grant: () => { if (typeof brewSave !== 'undefined') { brewSave.mats.shroom = (brewSave.mats.shroom || 0) + 1; } } },
+    { r: 0, kind: 'mat', id: 'ember_pack', name: '獄炎蜥蜴の黄金尾', sub: '特級霊材 ×1', col: '#FB923C',
+      desc: '灼熱を帯びた黄金尾1個。覇王鬼神ノ霊丹の調合に欠かせない霊材。',
+      grant: () => { if (typeof brewSave !== 'undefined') { brewSave.mats.ember = (brewSave.mats.ember || 0) + 1; } } },
     { r: 1, kind: 'tool', id: 'totem', name: '不死のトーテム', sub: '忍具 ×1', col: '#FACC15',
       desc: '既存の忍具。力尽きた瞬間に自動で身代わりとなり復活する。',
       grant: () => { if (typeof toolSave !== 'undefined') { toolSave.owned.totem = (toolSave.owned.totem || 0) + 1; if (typeof saveTools === 'function') saveTools(); } } },
@@ -17009,19 +17304,19 @@ function renderBrewGrid() {
     { r: 1, kind: 'tool', id: 'magnet', name: '招福の磁石', sub: '忍具 ×2', col: '#60A5FA',
       desc: '既存の忍具。Zキー使用で10秒間周囲のコインを引き寄せる。',
       grant: () => { if (typeof toolSave !== 'undefined') { toolSave.owned.magnet = (toolSave.owned.magnet || 0) + 2; if (typeof saveTools === 'function') saveTools(); } } },
-    { r: 2, kind: 'relic', id: 'dragon_scale', name: '紅蓮の古竜鱗', sub: '秘宝・SR素材 ×2', col: '#F43F5E',
-      desc: '太古の火竜から剥がれ落ちた硬鱗2枚。高レベル霊薬の核となる秘宝。',
-      grant: () => { brewSave.mats.scale = (brewSave.mats.scale || 0) + 2; } },
-    { r: 2, kind: 'relic', id: 'royal_scroll', name: '天啓の黄金巻物', sub: '秘宝・結晶＆鱗', col: '#C084FC',
-      desc: '古代忍びの奥義が記された秘宝巻物。クリスタル5個と古竜の鱗1枚を獲得。',
+    { r: 2, kind: 'relic', id: 'dragon_scale', name: '紅蓮古竜の帝王鱗', sub: '秘宝霊材 ×2', col: '#F43F5E',
+      desc: '太古の火竜から剥がれ落ちた帝王鱗2枚。最高位霊薬の核となる秘宝。',
+      grant: () => { if (typeof brewSave !== 'undefined') { brewSave.mats.scale = (brewSave.mats.scale || 0) + 2; } } },
+    { r: 2, kind: 'relic', id: 'royal_scroll', name: '天啓の黄金巻物', sub: '秘宝・結晶＆帝王鱗', col: '#C084FC',
+      desc: '古代忍びの奥義が記された秘宝巻物。クリスタル5個と帝王鱗1枚を獲得。',
       grant: () => {
         if (typeof enchSave !== 'undefined') { enchSave.crystals = (enchSave.crystals || 0) + 5; if (typeof saveEnch === 'function') saveEnch(); }
-        brewSave.mats.scale = (brewSave.mats.scale || 0) + 1;
+        if (typeof brewSave !== 'undefined') { brewSave.mats.scale = (brewSave.mats.scale || 0) + 1; }
       } },
     { r: 3, kind: 'relic', id: 'astral_core', name: '星屑の天球儀', sub: '伝説秘宝・SSR ×2', col: '#FACC15',
-      desc: '星の輝きを閉じ込めた伝説の秘宝。星屑の結晶2個と不死のトーテム1個を獲得。',
+      desc: '星の輝きを閉じ込めた伝説の秘宝。天球の星屑結晶2個と不死のトーテム1個を獲得。',
       grant: () => {
-        brewSave.mats.stardust = (brewSave.mats.stardust || 0) + 2;
+        if (typeof brewSave !== 'undefined') { brewSave.mats.stardust = (brewSave.mats.stardust || 0) + 2; }
         if (typeof toolSave !== 'undefined') { toolSave.owned.totem = (toolSave.owned.totem || 0) + 1; if (typeof saveTools === 'function') saveTools(); }
       } }
   ];
@@ -17222,7 +17517,7 @@ function renderBrewGrid() {
     c.restore();
   }
 
-  function drawNinjaChest(c, cx, cy, openP, shakeX, shakeY, auraCol, t) {
+  function drawNinjaChest(c, cx, cy, openP, shakeX, shakeY, auraCol) {
     c.save();
     c.translate(cx + shakeX, cy + shakeY);
     c.lineJoin = 'round';
@@ -17378,7 +17673,7 @@ function renderBrewGrid() {
 
       c.font = '900 11px "M PLUS Rounded 1c", sans-serif';
       c.fillStyle = '#475569';
-      c.fillText(item.kind === 'tool' ? 'NINJA GEAR' : (item.kind === 'relic' ? 'SACRED RELIC' : 'MATERIAL'), w / 2 - 64, -h / 2 + 36);
+      c.fillText(item.kind === 'tool' ? 'NINJA GEAR' : (item.kind === 'relic' ? 'SACRED RELIC' : 'RARE MATERIAL'), w / 2 - 64, -h / 2 + 36);
 
       const cg = c.createRadialGradient(0, -34, 8, 0, -34, 64);
       cg.addColorStop(0, '#1E293B');
@@ -17394,7 +17689,7 @@ function renderBrewGrid() {
       drawTreasureIcon(c, item, 0, -34, 44, t);
 
       c.textAlign = 'center';
-      c.font = '900 ' + (mini ? 23 : 21) + 'px "M PLUS Rounded 1c", sans-serif';
+      c.font = '900 ' + (mini ? 21 : 19) + 'px "M PLUS Rounded 1c", sans-serif';
       c.fillStyle = '#1E1E24';
       c.fillText(item.name, 0, 62);
 
@@ -17494,14 +17789,16 @@ function renderBrewGrid() {
 
       if (t === 35) {
         if (typeof gSfx === 'function') gSfx('charge');
+        else if (typeof playSound === 'function') playSound('kick');
         spawnTsparks(cx, cy + 50, '#FACC15', 22);
       }
       if (t === 135) {
         if (typeof gSfx === 'function') gSfx('burst', best);
+        else if (typeof playSound === 'function') playSound('clear');
         spawnTsparks(cx, cy - 10, auraCol, 55);
       }
 
-      drawNinjaChest(tc, cx, dropY, openP, sx, sy, auraCol, t);
+      drawNinjaChest(tc, cx, dropY, openP, sx, sy, auraCol);
 
       if (t > 55 && t < 135 && t % 3 === 0) {
         spawnTsparks(cx + (Math.random() - 0.5) * 150, cy + (Math.random() - 0.5) * 90, '#F97316', 2);
@@ -17521,7 +17818,7 @@ function renderBrewGrid() {
       tc.lineWidth = 7;
       tc.strokeStyle = INK3;
       const heading = single
-        ? (best === 3 ? '伝説秘宝 出現！' : (best === 2 ? '秘宝 出現！' : '忍具・秘宝 獲得！'))
+        ? (best === 3 ? '伝説秘宝 出現！' : (best === 2 ? '秘宝 出現！' : '忍具・霊材 獲得！'))
         : '忍具・秘宝 10連結果';
       tc.strokeText(heading, cx, 88);
       tc.fillStyle = best >= 2 ? auraCol : '#FFFFFF';
@@ -17540,7 +17837,10 @@ function renderBrewGrid() {
           const tx = cx + (colI - 2) * 80;
           const ty = 265 + rowI * 135;
           const unfold = ease((t - t0) / 18);
-          if (t === t0 && typeof gSfx === 'function') gSfx('flip', TG.res[i].r);
+          if (t === t0) {
+            if (typeof gSfx === 'function') gSfx('flip', TG.res[i].r);
+            else if (typeof playSound === 'function') playSound('coin');
+          }
           drawScrollCard(tc, tx, ty, 0.32, TG.res[i], unfold, true, t);
         }
       }
@@ -17593,7 +17893,7 @@ function renderBrewGrid() {
       return;
     }
     totalCoins -= cost;
-    saveCoinAndSkinData();
+    if (typeof saveCoinAndSkinData === 'function') saveCoinAndSkinData();
 
     const rollOne = (minR) => {
       let x = Math.random() * 100, r = 0;
@@ -17647,73 +17947,3537 @@ function renderBrewGrid() {
 
 
 // ==========================================
-// 4. THE FANTASY 隠し出口の「若干の異変」
+// 5. THE FANTASY 隠し出口の「わかりやすい異変」
 // ==========================================
 (function () {
-  if (typeof drawFanExit !== 'function') return;
-
-  const baseDrawFanExit16 = drawFanExit;
   const motes = [
-    { ox: 5, oy: 10, sp: 0.16, ph: 0.4 },
-    { ox: 15, oy: 26, sp: 0.21, ph: 2.7 }
+    { ox: 4, oy: 8, sp: 0.22, ph: 0.4, sz: 3.0 },
+    { ox: 11, oy: 18, sp: 0.28, ph: 1.5, sz: 3.5 },
+    { ox: 17, oy: 28, sp: 0.20, ph: 2.7, sz: 3.0 },
+    { ox: 7, oy: 36, sp: 0.25, ph: 4.1, sz: 2.5 },
+    { ox: 14, oy: 14, sp: 0.31, ph: 5.2, sz: 3.0 }
   ];
 
-  drawFanExit = function () {
-    if (!fanExit || fanExitTaken) return;
+  function renderFanExitAnomalyOverlay() {
+    if (typeof gameState !== 'undefined' && gameState !== 'playing') return;
+    if (typeof fanExit === 'undefined' || !fanExit) return;
+    if (typeof fanExitTaken !== 'undefined' && fanExitTaken) return;
+
     const e = fanExit;
     const sy = e.y - cameraY;
-    if (sy < -120 || sy > canvas.height + 120) return;
+    if (sy < -180 || sy > canvas.height + 180) return;
 
     const now = performance.now() * 0.001;
+    const pulse = 0.5 + 0.5 * Math.sin(now * 3.0);
     const left = e.side === 'left';
 
-    // 出口付近の壁面だけ、色がごくわずかに暗く紫がかって変質している
     ctx.save();
+
+    // 1. 壁面の異変オーラ（紫の空間歪みグラデーション）
     const wallX = left ? 0 : RIGHT_WALL_X;
     const wallW = left ? LEFT_WALL_X : (canvas.width - RIGHT_WALL_X);
-    const bandTop = sy - 55;
-    const bandH = e.h + 110;
+    const bandTop = sy - 100;
+    const bandH = e.h + 200;
     const wg = ctx.createLinearGradient(0, bandTop, 0, bandTop + bandH);
-    wg.addColorStop(0, 'rgba(38, 18, 68, 0)');
-    wg.addColorStop(0.35, 'rgba(38, 18, 68, 0.28)');
-    wg.addColorStop(0.5, 'rgba(54, 24, 92, 0.36)');
-    wg.addColorStop(0.65, 'rgba(38, 18, 68, 0.28)');
-    wg.addColorStop(1, 'rgba(38, 18, 68, 0)');
+    wg.addColorStop(0, 'rgba(88, 28, 135, 0)');
+    wg.addColorStop(0.25, `rgba(107, 33, 168, ${(0.45 + pulse * 0.15).toFixed(3)})`);
+    wg.addColorStop(0.5, `rgba(147, 51, 234, ${(0.62 + pulse * 0.18).toFixed(3)})`);
+    wg.addColorStop(0.75, `rgba(107, 33, 168, ${(0.45 + pulse * 0.15).toFixed(3)})`);
+    wg.addColorStop(1, 'rgba(88, 28, 135, 0)');
     ctx.fillStyle = wg;
     ctx.fillRect(wallX, bandTop, wallW, bandH);
-    ctx.restore();
 
-    // 扉本体をほんの少し傾けて描画し、隙間から淡い光と極小の粒を漏らす
-    const scx = e.x + e.w / 2;
-    const scy = sy + e.h / 2;
-    ctx.save();
-    ctx.translate(scx, scy);
-    ctx.rotate(left ? -0.035 : 0.035);
-    ctx.translate(-scx, -scy);
-    baseDrawFanExit16();
-
-    const leakAlpha = 0.22 + 0.16 * Math.sin(now * 2.2);
-    const seamX = left ? (e.x + e.w - 1.5) : (e.x + 1.5);
-    ctx.strokeStyle = `rgba(254, 240, 175, ${leakAlpha.toFixed(3)})`;
-    ctx.lineWidth = 1.6;
+    // 2. 壁の縁に浮かぶ亀裂・空間の歪みライン
+    const edgeX = left ? (LEFT_WALL_X - 2) : (RIGHT_WALL_X + 2);
+    ctx.strokeStyle = `rgba(233, 213, 255, ${(0.55 + pulse * 0.35).toFixed(3)})`;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(seamX, sy + 8);
-    ctx.lineTo(seamX, sy + e.h - 2);
+    ctx.moveTo(edgeX, sy - 55);
+    ctx.lineTo(edgeX + (left ? -5 : 5), sy + e.h * 0.28);
+    ctx.lineTo(edgeX, sy + e.h * 0.68);
+    ctx.lineTo(edgeX + (left ? -4 : 4), sy + e.h + 55);
     ctx.stroke();
 
+    // 3. 扉の隙間から漏れ出る黄金の光線＋外への漏れ光
+    const seamX = left ? (e.x + e.w - 1) : (e.x + 1);
+    ctx.strokeStyle = `rgba(254, 240, 138, ${(0.7 + pulse * 0.3).toFixed(3)})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(seamX, sy + 2);
+    ctx.lineTo(seamX, sy + e.h);
+    ctx.stroke();
+
+    const glowW = 24;
+    const lg = ctx.createLinearGradient(seamX, 0, seamX + (left ? glowW : -glowW), 0);
+    lg.addColorStop(0, `rgba(253, 224, 71, ${(0.42 + pulse * 0.2).toFixed(3)})`);
+    lg.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    ctx.fillStyle = lg;
+    ctx.fillRect(left ? seamX : (seamX - glowW), sy + 2, glowW, e.h);
+
+    // 4. 立ち昇る黄金の光の粒
     motes.forEach(m => {
       const prog = (now * m.sp + m.ph) % 1;
-      const mx = e.x + m.ox + Math.sin(now * 1.8 + m.ph) * 2.5;
-      const my = sy + e.h - prog * (e.h + 16);
-      const ma = Math.sin(prog * Math.PI) * 0.5;
-      ctx.fillStyle = `rgba(253, 224, 71, ${ma.toFixed(3)})`;
-      ctx.fillRect(mx, my, 2, 2);
+      const mx = e.x + m.ox + Math.sin(now * 2.4 + m.ph) * 5;
+      const my = sy + e.h - prog * (e.h + 36);
+      const ma = Math.sin(prog * Math.PI) * 0.95;
+      ctx.fillStyle = `rgba(254, 240, 138, ${ma.toFixed(3)})`;
+      ctx.fillRect(mx, my, m.sz, m.sz);
     });
 
-    if (Math.sin(now * 7.3) > 0.92) {
-      ctx.fillStyle = 'rgba(220, 210, 255, 0.32)';
-      ctx.fillRect(e.x - 2, sy + e.h + 6, e.w + 4, 1);
-    }
+    // 5. 出口のすぐ横に小さく脈動する「異変サイン（！）」マーカー
+    const badgeX = left ? (e.x + e.w + 18) : (e.x - 18);
+    const badgeY = sy + e.h * 0.5 + Math.sin(now * 3.5) * 3;
+    ctx.beginPath();
+    ctx.arc(badgeX, badgeY, 9 + pulse * 2, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.fill();
+    ctx.strokeStyle = `rgba(250, 204, 21, ${(0.65 + pulse * 0.35).toFixed(3)})`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 12px "M PLUS Rounded 1c", sans-serif';
+    ctx.fillStyle = '#FEF08A';
+    ctx.fillText('！', badgeX, badgeY + 0.5);
+
     ctx.restore();
+  }
+
+  if (typeof drawFanExit === 'function') {
+    const baseDrawFanExit16 = drawFanExit;
+    drawFanExit = function () {
+      if (typeof fanExit === 'undefined' || !fanExit || (typeof fanExitTaken !== 'undefined' && fanExitTaken)) return;
+      const e = fanExit;
+      const sy = e.y - cameraY;
+      const left = e.side === 'left';
+      const scx = e.x + e.w / 2;
+      const scy = sy + e.h / 2;
+      ctx.save();
+      ctx.translate(scx, scy);
+      ctx.rotate(left ? -0.07 : 0.07);
+      ctx.translate(-scx, -scy);
+      baseDrawFanExit16();
+      ctx.restore();
+    };
+  }
+
+  if (typeof draw === 'function') {
+    const prevDrawExit16 = draw;
+    draw = function () {
+      prevDrawExit16();
+      renderFanExitAnomalyOverlay();
+    };
+  }
+})();
+
+(function () {
+  const ORDER_STAGES = [
+    { name: '第一律・均衡の回廊', region: '秩序領域・外縁', goal: 280, boss: null, trivia: 'すべての力と速度が等しく保たれる聖域。焦らず一定のリズムで壁を蹴ることが突破の鍵となる。' },
+    { name: '第二律・白銀の時計塔', region: '秩序領域・刻限', goal: 290, boss: null, trivia: '巨大な歯車が寸分の狂いもなく噛み合う塔。1秒の迷いが命取りになる精密な跳躍が求められる。' },
+    { name: '第三律・幾何学の庭園', region: '秩序領域・理法', goal: 300, boss: null, trivia: '黄金比で構成された結晶の庭園。美しい対称性の裏に鋭いトゲの罠が規則正しく配置されている。' },
+    { name: '第四律・裁定の天秤宮', region: '秩序領域・第一関門', goal: 310, boss: '天秤の裁定者・リブラ', trivia: '魂の重さを量る黄金の天秤がそびえる神殿。傾いた天秤は容赦なく侵入者に裁きの光を降らせる。' },
+    { name: '第五律・鏡面反射の回廊', region: '秩序領域・反転', goal: 315, boss: null, trivia: 'すべてが左右対称に映し出される鏡の迷宮。自分の動きを先読みするような罠が待ち受ける。' },
+    { name: '第六律・封印の書庫', region: '秩序領域・記録', goal: 320, boss: null, trivia: '宇宙誕生から現在までのすべての法則が記された無限の書庫。静寂の中で忍びの技が試される。' },
+    { name: '第七律・星辰の羅針盤', region: '秩序領域・軌道', goal: 325, boss: null, trivia: '星々の運行を司る巨大な天球儀の内部。定まった軌道を描く弾幕の隙間を見極めよう。' },
+    { name: '第八律・調律の聖堂', region: '秩序領域・第二関門', goal: 335, boss: '調律神官・メタトロン', trivia: '世界の歪みを正す大天使の聖堂。幾何学模様の魔法陣から放たれる神聖な光弾が壁を埋め尽くす。' },
+    { name: '第九律・純白の虚無', region: '秩序領域・深層', goal: 340, boss: null, trivia: '色も音も削ぎ落とされた純白の空間。研ぎ澄まされた集中力だけが頂へと導く。' },
+    { name: '第十律・因果の鎖', region: '秩序領域・深層', goal: 345, boss: null, trivia: '過去の行動が未来の結果を生む因果律の回廊。二段ジャンプと回転攻撃の使い分けが勝敗を分ける。' },
+    { name: '第十一律・神域の階梯', region: '秩序領域・最上層', goal: 355, boss: null, trivia: '天の頂へと続く最後の階段。ここを超えた先には、世界そのものを統べる絶対秩序が待っている。' },
+    { name: '第十二律・絶対秩序の玉座', region: '秩序領域・最終決戦', goal: 370, boss: '絶対秩序神・オルド', trivia: 'すべての理（ことわり）を司る最高神の玉座。混沌を退け、秩序をも超えた君は真の伝説となった！' }
+  ];
+
+  // 宇宙編（全24話）をすべてクリアしているか判定
+  function isOrderUnlocked() {
+    return fanEscaped === true;
+  }
+
+  // 解禁済みならデータへ登録＆UIへタブを動的追加（未解禁時は一切跡を残さない）
+  let orderTabInjected = false;
+  function ensureOrderRegistered() {
+    if (!isOrderUnlocked()) return false;
+
+    if (!STORY_DATA.order) {
+      STORY_DATA.order = ORDER_STAGES;
+    }
+    if (typeof storyProgress.order !== 'number') {
+      storyProgress.order = 0;
+    }
+
+    // タイトル画面の「全131話」表記を解放後のみ「全143話」に更新
+    const storyTag = document.querySelector('.btn-story .stage-tag');
+    if (storyTag) {
+      storyTag.textContent = '全143話';
+    }
+
+    // ストーリー選択画面に「秩序篇 (12)」タブを追加
+    if (!orderTabInjected) {
+      const tabsEl = document.querySelector('.story-tabs');
+      if (tabsEl && !document.getElementById('tab-order')) {
+        const btn = document.createElement('button');
+        btn.id = 'tab-order';
+        btn.className = 'story-tab';
+        btn.textContent = '秩序篇 (12)';
+        btn.style.background = 'linear-gradient(135deg, #FEF9C3 0%, #FDE047 100%)';
+        btn.style.color = '#78350F';
+        btn.onclick = () => switchStoryTab('order');
+        tabsEl.appendChild(btn);
+        orderTabInjected = true;
+      }
+    }
+    return true;
+  }
+
+  // 起動時にすでに宇宙編クリア済みなら反映
+  ensureOrderRegistered();
+
+  // 1. ステージ設定（buildStoryConfig）の秩序篇パレット対応
+  const origBuildStoryConfig = buildStoryConfig;
+  buildStoryConfig = function (arc, idx) {
+    if (arc === 'order') {
+      ensureOrderRegistered();
+      const info = STORY_DATA.order[idx];
+      const progressRatio = idx / STORY_DATA.order.length;
+      return {
+        name: info.name,
+        goalMeters: info.goal,
+        isRecord: false,
+        isStory: true,
+        storyArc: 'order',
+        storyIndex: idx,
+        storyInfo: info,
+        spikeBandChance: Math.min(0.58, 0.36 + progressRatio * 0.22),
+        minSpikes: 4,
+        maxSpikes: 6,
+        movingSpikeChance: Math.min(0.48, 0.22 + progressRatio * 0.26),
+        batChance: Math.min(0.70, 0.45 + progressRatio * 0.25),
+        birdInterval: Math.max(145, 220 - Math.floor(progressRatio * 75)),
+        archerChance: 0.35,
+        bgTop: '#F8FAFC',
+        bgBottom: '#FEF9C3',
+        wallColor: '#CA8A04',
+        wallLight: '#FDE047',
+        wallDark: '#854D0E'
+      };
+    }
+    return origBuildStoryConfig(arc, idx);
+  };
+
+  // 2. タブ切り替え・次のステージ遷移の対応
+  const origSwitchStoryTab = switchStoryTab;
+  switchStoryTab = function (arc) {
+    if (arc === 'order' && !ensureOrderRegistered()) {
+      arc = 'japan';
+    }
+    origSwitchStoryTab(arc);
+    const orderTab = document.getElementById('tab-order');
+    if (orderTab) {
+      orderTab.classList.toggle('active', arc === 'order');
+    }
+  };
+
+  const origPlayNextStoryStage = playNextStoryStage;
+  playNextStoryStage = function () {
+    if (currentStoryArc === 'space' && currentStoryIndex + 1 >= (STORY_DATA.space || []).length) {
+      if (ensureOrderRegistered()) {
+        startGame('story', 'order', 0);
+        return;
+      }
+    }
+    if (currentStoryArc === 'order') {
+      const stages = STORY_DATA.order || [];
+      if (currentStoryIndex + 1 < stages.length) {
+        startGame('story', 'order', currentStoryIndex + 1);
+      } else {
+        openStorySelect();
+      }
+      return;
+    }
+    origPlayNextStoryStage();
+  };
+
+  // 3. 秩序篇専用ボスの登録（GIFパス・テーマ色・専用スプライト・技パターン）
+  Object.assign(BOSS_GIFS, {
+    '天秤の裁定者・リブラ': 'boss_gif/libra.gif',
+    '調律神官・メタトロン': 'boss_gif/metatron.gif',
+    '絶対秩序神・オルド': 'boss_gif/ordo.gif'
+  });
+
+  Object.assign(BOSS_THEMES, {
+    '天秤の裁定者・リブラ': mkTheme('#D97706', '#FACC15', '#FEF08A', '#EAB308'),
+    '調律神官・メタトロン': mkTheme('#0284C7', '#38BDF8', '#E0F2FE', '#0EA5E9'),
+    '絶対秩序神・オルド': mkTheme('#F8FAFC', '#FACC15', '#38BDF8', '#F59E0B')
+  });
+
+  // ランク順の最後尾に追加（宇宙編ボスよりさらに手強い設定）
+  BOSS_ORDER.push('天秤の裁定者・リブラ', '調律神官・メタトロン', '絶対秩序神・オルド');
+
+  // 専用弾スプライト：黄金の天秤分銅（scale）＆聖なる歯車（gear）
+  SPR.scale = (c, col, t) => {
+    sprBase(c);
+    c.rotate(Math.sin(t * 0.2) * 0.25);
+    c.beginPath(); c.arc(0, -12, 3, 0, 6.28); c.stroke();
+    c.beginPath();
+    c.moveTo(-11, 10); c.lineTo(-7, -7); c.lineTo(7, -7); c.lineTo(11, 10); c.closePath();
+    fillStroke(c, gradV(c, -7, 10, [[0, '#FEF08A'], [0.5, col], [1, '#92400E']]));
+    c.strokeStyle = '#FFFFFF'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(-4, -3); c.lineTo(-6, 7); c.stroke();
+  };
+
+  SPR.gear = (c, col, t) => {
+    sprBase(c);
+    c.rotate(t * 0.08);
+    const teeth = 8;
+    c.beginPath();
+    for (let i = 0; i < teeth * 2; i++) {
+      const a = i * Math.PI / teeth;
+      const r = i % 2 === 0 ? 15 : 10.5;
+      if (i === 0) c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    c.closePath();
+    fillStroke(c, gradV(c, -15, 15, [[0, '#FFFFFF'], [0.45, col], [1, shade(col, -0.4)]]));
+    c.beginPath(); c.arc(0, 0, 4.5, 0, 6.28);
+    fillStroke(c, '#1E1E24');
+  };
+
+  Object.assign(BOSS_SIG, {
+    '天秤の裁定者・リブラ': { sprite: 'scale', forms: ['wallSweepGap', 'circleTrap', 'skyFall'] },
+    '調律神官・メタトロン': { sprite: 'gear', forms: ['spiral', 'crossfire', 'circleTrap'] },
+    '絶対秩序神・オルド': { sprite: 'halo', forms: ['circleTrap', 'wallSweepGap', 'spiral', 'crossfire', 'riseUp'] }
+  });
+
+  Object.assign(BOSS_PATTERNS, {
+    '天秤の裁定者・リブラ': [14, 6, 14, 12, 14, 3],
+    '調律神官・メタトロン': [14, 8, 14, 10, 14, 13],
+    '絶対秩序神・オルド': [14, 8, 14, 12, 14, 10, 14, 13]
+  });
+
+  if (typeof BOSS_MOVES !== 'undefined') {
+    Object.assign(BOSS_MOVES, {
+      '天秤の裁定者・リブラ': [
+        { m: 'gapWall', n: '均衡の天秤', s: 'scale' },
+        { m: 'mineField', n: '罪過の分銅', s: 'scale' },
+        { m: 'laneStrike', n: '断罪の鉄槌', s: 'scale' }
+      ],
+      '調律神官・メタトロン': [
+        { m: 'windmill', n: '神聖歯車陣', s: 'gear' },
+        { m: 'pincer', n: '律法の挟撃', s: 'gear' },
+        { m: 'curtain', n: '完全調律', s: 'gear' }
+      ],
+      '絶対秩序神・オルド': [
+        { m: 'windmill', n: '創世の理', s: 'halo' },
+        { m: 'crossSlash', n: '次元裁断', s: 'slash' },
+        { m: 'gapWall', n: '絶対境界', s: 'gear' }
+      ]
+    });
+  }
+
+  // 4. 秩序篇専用の背景装飾（神殿の黄金柱＆回転する幾何学魔法陣）
+  function drawOrderBackdrop() {
+    const c = STAGES[currentDifficulty];
+    if (!c || !c.isStory || c.storyArc !== 'order') return;
+
+    const T = Date.now() * 0.0006;
+    const cx = canvas.width / 2;
+    const cy = 240;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(LEFT_WALL_X, 0, RIGHT_WALL_X - LEFT_WALL_X, canvas.height);
+    ctx.clip();
+
+    // 背後の神殿柱シルエット
+    ctx.fillStyle = 'rgba(202, 138, 4, 0.08)';
+    [82, 145, 275, 338].forEach(px => {
+      ctx.fillRect(px - 10, 0, 20, canvas.height);
+      ctx.fillRect(px - 14, 0, 28, 18);
+      ctx.fillRect(px - 14, canvas.height - 18, 28, 18);
+    });
+
+    // 中央に浮かぶ回転幾何学陣
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = 'rgba(202, 138, 4, 0.16)';
+    ctx.lineWidth = 2;
+
+    ctx.save();
+    ctx.rotate(T);
+    ctx.beginPath();
+    ctx.arc(0, 0, 115, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeRect(-81, -81, 162, 162);
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate(-T * 1.4);
+    ctx.strokeRect(-81, -81, 162, 162);
+    ctx.beginPath();
+    ctx.arc(0, 0, 68, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  // 5. 宇宙編最終話クリア時の「秩序篇 解禁演出」オーバーレイ
+  let orderUnlockFx = null;
+
+  function triggerOrderUnlockCutscene() {
+    orderUnlockFx = { t: 0, total: 220 };
+    playSound('clear');
+    setTimeout(() => playSound('laserWarn'), 350);
+    setTimeout(() => playSound('deflect'), 1100);
+  }
+
+  function drawOrderUnlockCutscene() {
+    if (!orderUnlockFx) return;
+    const f = orderUnlockFx;
+    f.t++;
+    if (f.t >= f.total) {
+      orderUnlockFx = null;
+      return;
+    }
+
+    const W = canvas.width;
+    const H = canvas.height;
+    const p = f.t / f.total;
+    const alpha = Math.min(1, f.t / 15) * Math.min(1, (f.total - f.t) / 25);
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, alpha);
+
+    // 暗転幕
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillRect(0, 0, W, H);
+
+    // 空間が裂ける黄金の亀裂と衝撃波
+    const open = Math.min(1, Math.max(0, (f.t - 25) / 35));
+    const ease = 1 - Math.pow(1 - open, 3);
+
+    if (open > 0) {
+      // 放射状の後光
+      ctx.save();
+      ctx.translate(W / 2, H / 2 - 20);
+      ctx.rotate(f.t * 0.01);
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 30, Math.sin(a) * 30);
+        ctx.lineTo(Math.cos(a) * (180 * ease), Math.sin(a) * (180 * ease));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 天秤シンボル
+      ctx.save();
+      ctx.translate(W / 2, H / 2 - 75);
+      ctx.scale(ease, ease);
+      ctx.strokeStyle = '#FACC15';
+      ctx.fillStyle = '#FEF08A';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, -28); ctx.lineTo(0, 24);
+      ctx.moveTo(-24, 24); ctx.lineTo(24, 24);
+      ctx.moveTo(-36, -12); ctx.lineTo(36, -12);
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(-36, 4, 10, 0, Math.PI); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(36, 4, 10, 0, Math.PI); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // テキスト演出
+    if (f.t > 45) {
+      const ta = Math.min(1, (f.t - 45) / 20);
+      ctx.globalAlpha = Math.max(0, alpha * ta);
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+
+      ctx.font = '900 14px "M PLUS Rounded 1c", sans-serif';
+      ctx.fillStyle = '#FDE047';
+      ctx.fillText('宇宙の果てを超えし者へ――', W / 2, H / 2 + 10);
+
+      ctx.font = '900 34px "M PLUS Rounded 1c", sans-serif';
+      ctx.strokeStyle = '#1E1E24';
+      ctx.lineWidth = 8;
+      ctx.strokeText('新章「秩序篇」解放', W / 2, H / 2 + 54);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText('新章「秩序篇」解放', W / 2, H / 2 + 54);
+
+      ctx.font = '900 13px "M PLUS Rounded 1c", sans-serif';
+      ctx.fillStyle = '#CBD5E1';
+      ctx.fillText('STORY MODE に新たな12の試練が追加されました', W / 2, H / 2 + 84);
+    }
+
+    ctx.restore();
+  }
+
+  // リザルト処理にフックして、宇宙編最終話クリアの瞬間に解禁
+  const origShowResultOrder = showResult;
+  showResult = function (isClear) {
+    const wasUnlocked = isOrderUnlocked();
+    origShowResultOrder(isClear);
+
+    if (isClear && currentDifficulty === 'story' && currentStoryArc === 'space') {
+      if (!wasUnlocked && isOrderUnlocked()) {
+        ensureOrderRegistered();
+        // 「次のステージへ進む」ボタンを表示して秩序篇第1話へ進めるようにする
+        const btnNext = document.getElementById('btn-next-story');
+        if (btnNext) {
+          btnNext.classList.remove('hidden');
+          btnNext.textContent = '新章「秩序篇」へ進む';
+        }
+        triggerOrderUnlockCutscene();
+        if (!animationId) loop();
+      }
+    }
+  };
+
+  // 描画ループに背景装飾＆解禁カットインを統合
+  const origDrawOrder = draw;
+  draw = function () {
+    origDrawOrder();
+    if (gameState === 'playing') {
+      drawOrderBackdrop();
+    }
+    if (orderUnlockFx) {
+      drawOrderUnlockCutscene();
+    }
   };
 })();
+
+/* SPLIT17 */
+// ==========================================
+// WALL KICK 法典
+//  ・法典は「記録と判定」を行う。ゲームの進行は止めず、データも削除しない（第1条3項・第141条2項）
+//  ・条文に規定のない行為は判定しない（第3条）
+//  ・事実が確認できないものは違反にしない（第4条・第129条）
+// ==========================================
+
+// 条文に数値の定めがない部分の運用基準（ここを書き換えると調整できる）
+const WKL_CFG = {
+  massPerPlay: 5,            // 1プレイで同じ動物をこの数以上 → 大量殺害の加重（第40・45・144条）
+  massWindowCount: 10,       // 10分間でこの数以上でも加重
+  massWindowMs: 10 * 60 * 1000,
+  crisisCount: 30,           // 24時間でこの数以上 → 非常事態・保護宣言（第41・46・183条）
+  crisisWindowMs: 24 * 60 * 60 * 1000,
+  econCoin: 10000,           // 経路不明の増加がこの量以上 → 経済非常事態（第182条）
+  econCrystal: 500,
+  timeExpireMs: 2 * 60 * 60 * 1000,  // 授業・試験の申告は2時間で切れる（切り忘れの誤認定を防ぐ）
+  potionWindowMs: 60 * 1000, // 1分間に3本以上 → 過剰使用の調査（第175条）
+  potionCount: 3,
+  maxSpeed: 60,              // これを超える速さ → 速度異常（第90条）
+  floatFrames: 180,          // 空中で約3秒静止 → 重力逃亡現象（第169条）
+  maxNewEnemies: 20,         // 同時にこれを超える → 無限増殖の調査（第171条）
+  maxProjectiles: 400,
+  // ボスの功徳等級（第62・63条）
+  worldThreats: ['ビッグバン・クロノス', '否愚魔', '否愚魔2', '絶対秩序神・オルド'],
+  highBosses: ['アース・エンペラー', 'アンコール石像王', '黄金エルドラド王', '白夜の氷床竜',
+    'コズミック・オーバーロード', '小惑星ゴーレム', '冥界の門番ケルベロス', 'パルサー・ビーコン',
+    '天秤の裁定者・リブラ', '調律神官・メタトロン', '天の手']
+};
+
+// 法典の全文（ゲーム内の「法典」タブで表示）
+const WKL_CODE_TEXT = "第一編　基本法・総則\n第一章　法の目的と基本原則\n第1条（法典の目的）\n\n本法典は、WALL KICKのゲーム世界に存在する経済、自然環境、物理現象、技術、道具、生命体、その他すべてのゲーム内システムについて、秩序を維持し、その安定的な存続を図ることを目的とする。\n\n2. 本法典は、ゲーム内において発生する行為、現象、事件及び異常を分類し、それぞれに適切な法的評価を与えるものとする。\n\n3. 本法典の目的は、ゲームの自由な進行を不必要に制限することではなく、ゲーム世界における一貫した秩序を確立することにある。\n\n第2条（適用範囲）\n\n本法典は、通常のゲームプレイ、ステージ、ショップ、ガチャ、錬金術、Console、その他のゲーム内機能に適用する。\n\n2. 特定の機能について別段の定めがある場合は、その特別規定を優先する。\n\n第3条（合法性の原則）\n\n本法典において明示的に禁止されていない行為は、原則として合法とする。\n\n2. 新たに発生した現象について、既存の法律に該当する規定がない場合、直ちに違法と判断してはならない。\n\n3. 法的評価が困難な場合には、秩序管理機構による調査及び判断を経るものとする。\n\n第4条（事実確認の原則）\n\n違反の認定には、可能な限り客観的な記録を必要とする。\n\n2. 原因不明の異常現象について、特定の者又は特定の機能に責任を負わせてはならない。\n\n第5条（過去の行為に対する法の適用）\n\n法律の制定前に行われた行為については、原則として制定後の法律による遡及処罰を行わない。\n\n2. ただし、過去の事件を歴史的資料として記録し、将来の制度設計に反映することは妨げない。\n第二章　ゲーム世界の権利と秩序\n第6条（ゲーム世界の安定）\n\nゲーム世界の安定的な動作は、秩序管理上の重要な利益として保護される。\n\n第7条（経済の安定）\n\nゲーム内の通貨、報酬、価格及び資産の価値は、可能な限り一貫性を保つものとする。\n\n第8条（自然環境の保全）\n\nゲーム内に存在する動物、植物及び自然環境は、ゲーム世界を構成する重要な要素として保護される。\n\n第9条（討伐行為の評価）\n\n敵対的存在の討伐は、対象の性質に応じて、功徳又は環境侵害として評価する。\n\n第10条（記録の保存）\n\n重大な事件、経済異常、環境変化、法改正及び特別な功績は、歴史記録院に保存するものとする。\n\n第二編　Console特別法\n特別法\n本編は、WALL KICKにおけるConsoleの特殊な立場を定める。通常のゲーム世界とConsoleの操作領域は、法的に区別される。\n第一章　Consoleの法的位置付け\n第11条（Consoleの定義）\n\nConsoleとは、ゲーム内部の変数、状態、数値、オブジェクトその他の情報を直接操作するための特別な操作領域をいう。\n\n第12条（Consoleの独立性）\n\nConsoleは、通常のゲーム世界とは異なる操作領域として認められる。\n\n2. Console内における操作は、通常のゲーム内行為と同一の基準によって評価してはならない。\n\n第13条（Console内行為の原則的合法性）\n\nConsole内で実行された操作は、原則として合法とする。\n\n2. 前項には、以下の行為を含む。\n- コインの増減\n- クリスタルの増減\n- プレイヤーの能力値変更\n- 道具の生成及び削除\n- 敵及びオブジェクトの生成\n- 敵の削除\n- ステージ状態の変更\n- 重力、速度その他の物理パラメータの変更\n- ゲーム内時間の変更\n- その他、Consoleから直接実行可能な操作\n第14条（Consoleによる通貨操作）\n\nConsoleを利用してコイン又はクリスタルを増減させる行為は、それ自体を違法としてはならない。\n\n2. Consoleによって取得された通貨については、取得経路がConsoleであることのみを理由として没収又は無効化してはならない。\n\n第15条（Consoleによる世界改変）\n\nConsoleを利用した地形、物理現象、敵、道具その他の状態変更は、原則として合法とする。\n\n第16条（Console利用者の保護）\n\nConsoleを利用したという事実のみをもって、利用者を処罰してはならない。\n第二章　Consoleの例外\n第17条（ゲーム基盤への重大な損害）\n\nConsoleの操作によってゲームの保存データが破壊された場合、又はゲーム全体の正常な動作が著しく損なわれた場合には、別途調査を実施することができる。\n\n2. 前項の場合であっても、Console利用そのものを直ちに犯罪とみなしてはならない。\n\n第18条（Consoleと通常世界の区別）\n\nConsole内で合法とされた行為について、その結果が通常のゲーム世界に反映された場合には、結果の性質に応じて別途評価することができる。\n\n2. ただし、Console内で合法に実施されたという事情は、必ず考慮しなければならない。\n\n第19条（Console特別法の優先）\n\nConsoleに関する事項について、一般規定と本編の規定が抵触する場合は、本編を優先する。\n\n第三編　通貨・経済秩序法\n第一章　通貨制度\n第20条（通貨の種類）\n\nWALL KICKの通貨は、次のように分類する。\n通貨\t法的分類\t主な用途\nコイン\t基本通貨\t素材・商品の購入\nクリスタル\t希少通貨\tガチャ等\nその他の通貨\t特別通貨\t将来追加される制度\n\n第21条（コインの性質）\n\nコインは、ゲーム内の一般的な経済活動に使用される基本通貨とする。\n\n第22条（クリスタルの性質）\n\nクリスタルは、通常のコインとは異なる希少価値を有する通貨とする。\n\n2. クリスタルの取得及び消費は、ゲーム内の正規システムに基づいて管理する。\n\n第23条（通貨の発生）\n\n通貨は、ステージ報酬、実績、イベント、ショップその他の正規の取得経路によって発生する。\n\n2. Consoleによる発生については、第二編を適用する。\n第二章　通貨異常と経済危機\n第24条（通貨異常増加の定義）\n\n通常の報酬体系によって説明できない規模又は速度で通貨が増加する現象を、通貨異常増加という。\n\n第25条（通貨異常の調査）\n\n通貨異常増加が確認された場合、経済監査局は次の事項を調査する。\n1. 増加した通貨の種類\n2. 増加量\n3. 発生時期\n4. 発生経路\n5. Console操作の有無\n6. システム上の不具合の有無\n7. ゲーム内経済への影響\n第26条（通貨異常の記録）\n\n通貨異常増加は、重大な経済事件として歴史記録院に保存する。\n\n第27条（不正な通貨発行の禁止）\n\nConsole以外の通常システムにおいて、正規の発行手段を偽装して通貨を取得する行為は、経済秩序への侵害として調査対象とする。\n\n第28条（通貨の保護）\n\n正規の手段によって取得された通貨は保護される。\n\n2. 通貨の取得経路に疑義がある場合でも、十分な調査を行わずに没収してはならない。\n第三章　インフレーション及び経済安定\n第29条（インフレーション）\n\nゲーム内通貨の供給量が増加し、商品の価格又は通貨の価値に重大な影響を及ぼす現象を、インフレーションという。\n\n第30条（経済監視）\n\n経済監査局は、通貨総量、平均取得量、平均消費量及び価格変動を監視することができる。\n\n第31条（経済緊急措置）\n\n経済の安定が著しく損なわれるおそれがある場合、秩序管理機構は以下の措置を講じることができる。\n- 報酬体系の見直し\n- 商品価格の調整\n- 通貨発生経路の調査\n- 経済状況の公表\n- 制度改正の提案\n2. Console内で合法的に取得された通貨を、単に供給量が多いという理由だけで違法取得扱いしてはならない。\n第四章　過去の経済事件\n歴史記録・事件登録\n第一次コイン大量増加事件\n\n事件番号：WK-HIS-001\n\n発生時期：未確定\n\n概要\n\n過去にゲーム内において、コインが大量に増加した出来事。\n\n歴史的意義\n\n本事件は、WALL KICKの通貨制度及び経済管理のあり方を検討する契機となった事件として記録する。\n\n未確定事項\n- 発生原因\n- 増加量\n- 発生した具体的なシステム\n- 当時の経済への影響\n- Console操作との関係\n事実関係が判明した時点で、歴史記録院が追記する。\n\n第32条（過去の通貨事件の尊重）\n\n過去の通貨異常によって取得された資産については、当時の制度及び取得経路を考慮して扱う。\n\n第33条（事件を理由とした制度改正）\n\n重大な経済事件が発生した場合、その再発防止を目的として法改正を行うことができる。\n\n第四編　自然環境・生態系保護法\n環境保護重点編\n第一章　自然環境の基本原則\n第34条（自然環境の定義）\n\n自然環境とは、ゲーム内に存在する動物、植物、地形、水域、その他自然的要素及びそれらの相互関係をいう。\n\n第35条（生態系の保護）\n\nゲーム内の生態系は、相互に関連する複数の生物及び環境要素によって構成されるものとする。\n\n2. 特定の生物の個体数が減少した場合、他の生物及び環境に影響が生じる可能性を考慮しなければならない。\n\n第36条（野生動物の地位）\n\n野生動物は、単なる障害物又は討伐対象ではなく、自然環境を構成する存在として扱う。\n第二章　イノシシ保護法\n第37条（イノシシの保護）\n\nイノシシは、WALL KICKの自然環境における重要な生物として保護される。\n\n第38条（イノシシ殺害の禁止）\n\n正当な理由なくイノシシを殺害する行為は、生態系侵害行為として扱う。\n\n第39条（イノシシ殺害による環境影響）\n\nイノシシの個体数が減少した場合、次の影響を考慮する。\n1. 土壌の掘り返しによる環境変化の減少\n2. 植物の種子の移動及び分布の変化\n3. 他の動物との食物関係の変化\n4. 地域の生物多様性への影響\n5. 土壌及び植生の構造変化\n第40条（大量殺害の加重評価）\n\n短期間に多数のイノシシが殺害された場合、単独の殺害よりも重大な環境侵害として評価する。\n\n第41条（イノシシ絶滅危機宣言）\n\nイノシシの個体数が著しく減少した場合、自然環境保護局はイノシシ絶滅危機宣言を発令することができる。\n\n2. 宣言中は、イノシシの保護を優先する。\n\n3. イノシシが一匹も確認されない地域については、特別な生態系調査を実施する。\n第三章　コウモリ保護法\n第42条（コウモリの保護）\n\nコウモリは、夜間の自然環境を構成する重要な生物として保護する。\n\n第43条（コウモリ殺害の禁止）\n\n正当な理由なくコウモリを殺害する行為は、自然環境への侵害とみなす。\n\n第44条（夜間生態系への影響）\n\nコウモリの個体数が減少した場合、以下の影響を考慮する。\n1. 昆虫等の個体数変化\n2. 夜間の食物連鎖の変化\n3. 植物の受粉及び種子散布への影響\n4. 他の夜行性生物への影響\n5. 地域の生態系バランスの変化\n第45条（夜間生態系破壊罪）\n\nコウモリを大量に殺害し、夜間生態系に重大な影響を及ぼした場合、夜間生態系破壊罪として扱う。\n\n第46条（コウモリ保護宣言）\n\nコウモリの個体数が著しく減少した場合、夜間環境保護宣言を発令することができる。\n第四章　その他の動植物\n第47条（植物の保護）\n\n植物は自然環境を構成する要素として保護する。\n\n第48条（無差別な植物破壊の禁止）\n\n特定の目的を持たず、広範囲にわたって植物を破壊する行為は、環境侵害として評価することができる。\n\n第49条（食物連鎖の保護）\n\n捕食者、被食者及びその他の生物の関係を、自然環境の一部として保護する。\n\n第50条（環境変化の記録）\n\n動物の個体数、植物の分布及び地形の変化について、重大な変化が確認された場合は記録する。\n第五章　環境侵害に対する措置\n第51条（環境調査）\n\n自然環境保護局は、生態系に重大な影響が生じた場合、調査を実施することができる。\n\n第52条（生態系回復措置）\n\n生態系の均衡が著しく損なわれた場合、以下の措置を講じることができる。\n- 生物の再出現\n- 生息区域の保護\n- 個体数の調査\n- 環境の復元\n- 再発防止のための規則制定\n第53条（環境侵害の記録）\n\n重大な環境侵害は、歴史記録院に保存する。\n\n第五編　功徳・討伐評価法\n独自制度\n本編は、WALL KICKにおける「おばけ」及び「ボス」の討伐を功徳として評価する制度を定める。\n第一章　功徳の定義\n第54条（功徳の定義）\n\n功徳とは、ゲーム世界の秩序維持、脅威の排除又はその他の公益に貢献した行為に対して与えられる道徳的評価をいう。\n\n第55条（功徳と報酬の区別）\n\n功徳は、ゲーム内通貨、経験値その他の報酬とは異なる評価制度とする。\n\n2. 功徳を得たことによって、必ずしも通貨又はアイテムが発生するものではない。\n\n第56条（功徳の記録）\n\n功徳が認定された場合、その内容、対象及び評価を記録することができる。\n第二章　おばけ討伐\n第57条（おばけの定義）\n\nおばけとは、通常の野生動物とは異なり、ゲーム世界において敵対的又は超自然的な存在として扱われる対象をいう。\n\n第58条（おばけ討伐の功徳）\n\nおばけを討伐する行為は、ゲーム世界の安寧に貢献する行為として功徳とみなす。\n\n第59条（功徳の評価基準）\n\n功徳の評価は、以下の事項を考慮して決定する。\n1. おばけの危険度\n2. 討伐に要した労力\n3. 討伐によって防止された被害\n4. 討伐対象の特殊性\n5. その他、功徳認定委員会が必要と認める事項\n第三章　ボス討伐\n第60条（ボスの定義）\n\nボスとは、通常の敵より高い危険性、能力又は特殊な地位を有する敵対的存在をいう。\n\n第61条（ボス討伐の功徳）\n\nボスを討伐する行為は、世界の秩序及び安全に貢献するものとして功徳とみなす。\n\n第62条（高位ボスの特別功徳）\n\n通常より著しく高い危険性を有するボスを討伐した場合、特別功徳を認定することができる。\n\n第63条（世界的脅威の排除）\n\nゲーム世界全体に重大な危険を及ぼすボスを討伐した場合、最高位の功徳として評価することができる。\n第四章　功徳等級\n等級\t名称\t対象例\n第1級\t微功徳\t小規模な脅威の排除\n第2級\t小功徳\t通常のおばけ\n第3級\t中功徳\t強力なおばけ\n第4級\t大功徳\t特殊なおばけ・通常ボス\n第5級\t特大功徳\t高位ボス\n第6級\t至高功徳\t世界的脅威の排除\n\n第64条（功徳の累積）\n\n複数の討伐によって得られた功徳は累積して記録することができる。\n\n第65条（功徳の取消し）\n\n討伐記録の誤り、対象の誤認その他の重大な理由がある場合、功徳認定を再審査することができる。\n第五章　功徳と罪の独立\n第66条（功徳による免罪の禁止）\n\n功徳を得たことを理由に、他の法律に違反した事実を免除してはならない。\n\n第67条（功徳と罪の併存）\n\n一つの時間帯又は一連の行為において功徳と罪の双方が発生した場合、双方を独立して認定する。\n\n第68条（功徳の永久記録）\n\n一度正当に認定された功徳は、別の罪を犯したことのみを理由として抹消してはならない。\n公式判定例：授業中のボス討伐\n功徳成立\n高位ボスを討伐したことによる特大功徳。\n違反成立\n授業時間中にプレイしたことによる時間規律違反。\n\n最終記録：特大功徳1件・時間規律違反1件\n\n「功徳は罪を消さず、罪は功徳を消さない。」\n\n\n第六編　時間規律法\n重要編\n第一章　時間の区分\n第69条（時間規律の目的）\n\n本編は、ゲームプレイと学習、試験、その他の時間的義務との関係を定めることを目的とする。\n\n第70条（授業時間の定義）\n\n授業時間とは、学校その他の教育機関において、授業が実施されている時間をいう。\n\n第71条（試験時間の定義）\n\n試験時間とは、定期試験、小テスト、模擬試験その他の評価活動が実施されている時間をいう。\n\n第72条（学習時間の定義）\n\n学習時間とは、課題、宿題、自習その他の学習活動に充てられる時間をいう。\n\n第73条（自由時間の定義）\n\n休み時間、放課後、休日及び長期休暇など、特別な義務が課されていない時間を自由時間とする。\n第二章　授業時間中のプレイ\n第74条（授業時間中のプレイ禁止）\n\n授業時間中に、正当な理由なくWALL KICKをプレイしてはならない。\n\n第75条（試験時間中のプレイ禁止）\n\n試験時間中のゲームプレイは、重大な時間規律違反とする。\n\n第76条（授業妨害の加重評価）\n\nゲームプレイによって授業への参加、課題の遂行又は他者の学習を妨げた場合、通常の違反より重く評価する。\n\n第77条（隠蔽行為）\n\n授業中であることを認識しながら、発覚を避ける目的でゲームを起動又は操作した場合、故意性を考慮して加重評価する。\n\n第78条（起動状態の扱い）\n\n授業開始前からゲームが起動していた場合、起動状態が維持されているだけで直ちにプレイ行為とみなしてはならない。\n\n2. 授業中に実際に操作又は進行を行った場合は、前条までの規定を適用する。\n第三章　時間規律の例外\n第79条（教育目的の使用）\n\n授業、研究、発表その他の教育目的で教員等から使用を認められた場合は、違反としない。\n\n第80条（緊急事態）\n\nゲームの異常終了、データ保全その他の緊急対応が必要な場合には、必要最小限の操作を認めることができる。\n\n第81条（時間帯の誤認）\n\n授業時間であることを知らずにプレイした場合、故意の違反とは区別して評価する。\n\n第82条（自由時間中のプレイ）\n\n休み時間、放課後、休日及び長期休暇中のプレイは、時間規律上、原則として合法とする。\n\n第83条（時間規律違反の独立性）\n\nプレイ内容が功徳に該当する場合であっても、時間規律違反は独立して成立する。\n\n第七編　物理法則管理法\n第一章　物理法則の基本原則\n第84条（物理法則の定義）\n\n物理法則とは、ゲーム世界における重力、速度、加速度、衝突、摩擦、落下その他の物理的挙動を定める規則をいう。\n\n第85条（通常物理の尊重）\n\n通常のゲーム世界においては、ゲーム内に設定された物理法則を原則として適用する。\n\n第86条（壁蹴りの合法性）\n\n壁蹴りはWALL KICKの基本的な移動方法として認められる。\n\n2. 壁蹴りによる移動は、通常の物理法則に対する違法行為とはみなさない。\n\n第87条（落下現象）\n\n物体が高所から落下した場合、ゲーム内の衝突判定及び物理設定に従って処理されるものとする。\n\n第88条（異常浮遊）\n\n通常の物理法則によって説明できない浮遊現象が発生した場合、物理異常として記録する。\n第二章　物理異常の管理\n第89条（重力異常）\n\n重力が通常と異なる挙動を示した場合、重力異常として調査する。\n\n第90条（無限加速）\n\n物体又はキャラクターが通常の設定を超えて加速し続ける現象は、速度異常として扱う。\n\n第91条（衝突判定異常）\n\n物体が本来衝突するはずの対象を通過する場合、衝突判定異常として記録する。\n\n第92条（Consoleによる変更）\n\nConsoleによる物理法則の変更については、Console特別法を適用する。\n\n第93条（物理異常の責任）\n\n原因不明の物理異常について、直ちに利用者の違法行為とみなしてはならない。\n\n第八編　道具・錬金術管理法\n第一章　道具の管理\n第94条（道具の定義）\n\n道具とは、プレイヤーが取得、所持、装備又は使用することのできる特殊な物品をいう。\n\n第95条（道具の取得）\n\n道具は、ガチャ、ショップ、ステージ報酬、イベントその他の正規の方法によって取得することができる。\n\n第96条（道具の使用）\n\n道具は、ゲーム内で定められた性能及び使用条件に従って使用するものとする。\n\n第97条（道具の性能変更）\n\n道具の性能に重大な変更を加える場合は、その変更内容を記録することが望ましい。\n第二章　ガチャ制度\n第98条（ガチャの定義）\n\nガチャとは、所定の通貨を消費し、一定の抽選方式に従って道具その他の報酬を取得する制度をいう。\n\n第99条（抽選の透明性）\n\n抽選確率、排出区分及び保証制度は、可能な限り明確に定める。\n\n第100条（通貨消費の記録）\n\nガチャによって消費された通貨及び取得した道具は、記録することができる。\n\n第101条（抽選異常）\n\n抽選結果が設定された確率又は仕様と著しく異なる場合、技術監査局は調査することができる。\n第三章　錬金術\n第102条（錬金術の定義）\n\n錬金術とは、複数の素材を組み合わせ、ポーションその他の特殊な物品を生成する行為をいう。\n\n第103条（錬金術の合法性）\n\n正規の素材及びシステムを利用した錬金術は合法とする。\n\n第104条（未知のレシピの発見）\n\n未知のレシピを発見する行為は、研究活動として認める。\n\n第105条（レシピの記録）\n\n発見されたレシピは、レシピ記録簿に登録することができる。\n\n第106条（危険な錬金術）\n\n予期しない重大な効果を生じる錬金術については、危険度を指定することができる。\n\n第107条（ポーションの使用）\n\nポーションの効果は、ゲーム内の使用条件及び効果設定に従って発生する。\n\n第九編　技術・バグ管理法\n第一章　技術秩序\n第108条（技術の定義）\n\n技術とは、ゲームの動作、処理、保存、表示及び操作を実現する仕組みをいう。\n\n第109条（バグの定義）\n\nバグとは、ゲームにおいて想定された仕様と異なる動作を生じさせる不具合をいう。\n\n第110条（バグの存在）\n\nバグが存在すること自体は、違法ではない。\n\n第111条（バグの発見）\n\nバグを発見し、報告し、記録する行為は、技術調査への貢献として評価することができる。\n第二章　バグの利用\n第112条（Console内のバグ利用）\n\nConsole内におけるバグの調査、再現及び利用は、原則として合法とする。\n\n第113条（通常世界への影響）\n\nバグによって通常のゲーム世界の経済、進行、保存データ又は環境に重大な影響が発生した場合、技術監査局は調査することができる。\n\n第114条（バグによる資産増加）\n\nバグによって通貨又は道具が増加した場合、その原因及び発生経路を調査する。\n\n2. Console内で合法に実行された操作については、Console特別法を優先する。\n\n第115条（重大不具合の修正）\n\nゲーム全体の動作に重大な影響を及ぼす不具合については、必要に応じて修正することができる。\n\n第116条（修正履歴）\n\n重大な不具合の修正については、修正前後の状態及び修正理由を記録することが望ましい。\n\n第十編　行政制度法\nWALL KICK世界の秩序を管理するため、次の行政機関を設置する。\n第一章　秩序管理機構\n第117条（秩序管理機構の設置）\n\nゲーム世界全体の法制度を管理するため、秩序管理機構を設置する。\n\n第118条（権限）\n\n秩序管理機構は、以下の権限を有する。\n- 法律の制定及び改正案の作成\n- 重大事件の認定\n- 各行政機関の監督\n- 緊急措置の決定\n- 法体系の整備\n- 歴史的事件の指定\n第二章　行政機関\n秩序管理機構の組織図\n秩序管理機構\n\n最高行政機関\n\n\n経済監査局\n\n通貨・価格・資産\n\n\n自然環境保護局\n\n動物・植物・生態系\n\n\n物理法則研究所\n\n重力・速度・衝突\n\n\n技術監査局\n\nバグ・不具合・Console\n\n\n功徳認定委員会\n\n討伐・功績・功徳\n\n\n時間規律管理局\n\n授業・試験・時間帯\n\n\n歴史記録院\n\n事件・法律・改正履歴の永久保存\n\n\n\n\n第119条（経済監査局）\n\n経済監査局は、通貨の発行、消費、総量及び価格変動を調査する。\n\n第120条（自然環境保護局）\n\n自然環境保護局は、野生動物、植物及び生態系の保全を担当する。\n\n第121条（物理法則研究所）\n\n物理法則研究所は、ゲーム内の物理現象及び異常挙動を調査する。\n\n第122条（技術監査局）\n\n技術監査局は、バグ、不具合、データ異常及び技術的問題を調査する。\n\n第123条（功徳認定委員会）\n\n功徳認定委員会は、おばけ及びボスの討伐その他の功績を評価する。\n\n第124条（時間規律管理局）\n\n時間規律管理局は、時間規律に関する違反の記録及び評価を担当する。\n\n第125条（歴史記録院）\n\n歴史記録院は、重大事件、法律制定、改正、功績及び判例を保存する。\n\n第十一編　司法・裁判制度法\n第一章　裁判の基本原則\n第126条（司法の目的）\n\n司法制度は、本法典に関する争い及び違反の有無を公正に判断することを目的とする。\n\n第127条（証拠主義）\n\n裁判においては、可能な限り客観的な記録を証拠として用いる。\n\n第128条（弁明の機会）\n\n違反の疑いがある者には、事情を説明する機会を与える。\n\n第129条（疑わしき場合の扱い）\n\n証拠が不十分である場合、違反を確定してはならない。\n第二章　裁判所\n第130条（裁判所の設置）\n\n法的判断を行うため、WALL KICK最高裁判所を設置する。\n\n第131条（裁判の種類）\n\n裁判は、次のように分類する。\n1. 経済裁判\n2. 環境裁判\n3. 技術裁判\n4. 時間規律裁判\n5. 総合秩序裁判\n第132条（環境裁判）\n\n動物の殺害、植物の破壊及び生態系への影響に関する事件を審理する。\n\n第133条（経済裁判）\n\n通貨異常、資産の不正取得及び経済秩序に関する事件を審理する。\n\n第134条（技術裁判）\n\nバグ、物理異常及びゲームシステムに関する事件を審理する。\n\n第135条（複合事件）\n\n複数の法律に関係する事件については、総合秩序裁判として審理することができる。\n第三章　判決及び再審\n第136条（判決の種類）\n\n判決は、以下の区分による。\n- 違反なし\n- 注意\n- 軽度違反\n- 重大違反\n- 特別重大違反\n- 功徳認定\n- 功徳及び違反の併存認定\n第137条（再審請求）\n\n新たな証拠が発見された場合、再審を請求することができる。\n\n第138条（誤判の訂正）\n\n誤った判決が確認された場合、判決を訂正し、歴史記録にも訂正履歴を残す。\n\n第十二編　刑罰・制裁法\n第一章　制裁の基本原則\n第139条（制裁の目的）\n\n制裁は、秩序の回復、再発防止及び違反行為の重大性を明確にすることを目的とする。\n\n第140条（制裁の均衡）\n\n制裁は、違反の重大性、故意性、影響範囲及び再発の有無を考慮して決定する。\n\n第141条（制裁の種類）\n\n制裁は、次の種類とする。\n区分\t制裁\n第1級\t記録・注意\n第2級\t警告\n第3級\t特別警告\n第4級\t一定期間の機能制限\n第5級\t特別な秩序回復措置\n\n2. これらはゲーム内の架空の法制度上の処分であり、実際のゲームデータの削除やアカウント停止を自動的に意味しない。\n\n第142条（制裁の免除）\n\n不可抗力、正当な理由又は証拠不足が認められる場合、制裁を軽減又は免除することができる。\n第二章　環境侵害の制裁\n第143条（動物殺害に対する制裁）\n\nイノシシ及びコウモリの殺害については、その数、状況及び生態系への影響を考慮する。\n\n第144条（大量殺害の加重）\n\n多数の動物を短期間に殺害した場合、環境侵害の重大性を加重して評価する。\n\n第145条（生態系回復命令）\n\n重大な環境侵害が認められた場合、生態系の回復を目的とした措置を命じることができる。\n第三章　時間規律違反の制裁\n第146条（授業時間違反）\n\n授業中のゲームプレイについては、故意性、時間、頻度及び学習への影響を考慮して処分を決定する。\n\n第147条（試験時間違反）\n\n試験時間中のプレイは、特別重大な時間規律違反として扱う。\n\n第148条（反復違反）\n\n同種の時間規律違反を繰り返した場合、制裁を加重することができる。\n\n第十三編　歴史保存法\n第一章　歴史記録\n第149条（歴史記録の目的）\n\n歴史記録院は、WALL KICKの世界で発生した重大な事件、制度の変化及び功績を保存する。\n\n第150条（事件の分類）\n\n事件は、次のように分類する。\n- 経済事件\n- 自然環境事件\n- 技術事件\n- 物理異常事件\n- 秩序違反事件\n- 功績事件\n- その他の重大事件\n第151条（事件記録の項目）\n\n事件記録には、以下の項目を記載する。\n1. 事件番号\n2. 事件名\n3. 発生日時\n4. 発生場所\n5. 事件の概要\n6. 発生原因\n7. 影響\n8. 対応\n9. 関連法令\n10. 最終的な評価\n第152条（未確定情報の扱い）\n\n事実関係が明らかでない場合は、未確定事項として記録し、確定情報と混同してはならない。\n\n第153条（記録の改訂）\n\n新たな証拠が発見された場合、過去の記録を改訂することができる。\n\nただし、元の記録を完全に消去せず、改訂履歴を残すものとする。\n第二章　歴史的事件の登録簿\n以下は現時点の登録候補であり、未確認の事件は確定した歴史として扱わない。\n事件番号\t事件名\t状態\nWK-HIS-001\t第一次コイン大量増加事件\t実際の発生を確認・詳細未確定\nWK-HIS-002\tイノシシ個体数減少事件\t設定候補\nWK-HIS-003\tコウモリ大量殺害事件\t設定候補\nWK-HIS-004\t重力異常事件\t設定候補\nWK-HIS-005\tConsole特別法制定事件\t制定経緯未確定\n\n\n第十四編　法律の制定・改正法\n第154条（法律制定権）\n\n秩序管理機構は、ゲーム世界の秩序維持に必要な法律の制定を提案することができる。\n\n第155条（法律改正）\n\n既存の法律が実態に合わなくなった場合、改正することができる。\n\n第156条（新システムへの対応）\n\n新しい敵、道具、通貨、ステージ、機能その他のシステムが追加された場合、必要に応じて関連法令を制定する。\n\n第157条（特別法の優先）\n\n特定の対象について特別な法律が存在する場合、一般的な法律よりも特別法を優先する。\n\n第158条（法律の廃止）\n\n不要となった法律は、廃止することができる。ただし、廃止理由及び廃止日を記録する。\n\n第159条（改正履歴の保存）\n\n法律の制定、改正及び廃止の履歴は、歴史記録院に保存する。\n\n第十五編　特別法・ユーモア条項\nここはWALL KICK独自の文化を作るための編。内容はふざけていても、法令の形式は崩さない。\n第一章　イノシシ名誉保護法\n第160条（イノシシの名誉）\n\nイノシシは、単なる討伐対象又は障害物としてのみ扱われるものではない。\n\n第161条（不当な呼称）\n\nイノシシを生態系上の役割を無視して「ただの障害物」と断定することは、自然環境に対する認識不足として記録することができる。\n\n第162条（イノシシへの敬意）\n\nイノシシを討伐せずに通過した者は、環境配慮行動として評価することができる。\n第二章　コウモリ夜間保護特別法\n第163条（夜間の尊重）\n\n夜間に活動するコウモリの生活環境は、特に保護されなければならない。\n\n第164条（夜間生態系への配慮）\n\n夜間にコウモリを大量に討伐する行為は、昼間における同等の行為と同様、又はその影響に応じて重大に評価する。\n第三章　落下物責任法\n第165条（落下物の定義）\n\n上方から落下する物体を落下物とする。\n\n第166条（落下物による損害）\n\n落下物によって他の物体又はゲーム内の環境に損害が発生した場合、その発生原因を調査する。\n\n第167条（責任主体不明の落下物）\n\n発生源が不明な落下物については、直ちに特定の者に責任を負わせてはならない。\n第四章　重力逃亡禁止法\n第168条（重力の尊重義務）\n\n通常のゲーム世界において、物体は原則として設定された重力の影響を受ける。\n\n第169条（重力逃亡現象）\n\n物体が長時間にわたって重力の影響を受けない場合、重力逃亡現象として調査する。\n\n第170条（重力逃亡者の扱い）\n\n重力逃亡現象を起こした物体は、直ちに犯罪者とみなしてはならない。\n\n2. 物理法則研究所は、必要に応じて事情聴取を実施することができる。\n第五章　無限増殖禁止法\n第171条（無限増殖の定義）\n\n物体、敵、アイテムその他の存在が、通常の仕様を超えて継続的に増殖する現象を無限増殖という。\n\n第172条（増殖異常の調査）\n\n無限増殖によってゲーム世界の処理、経済又は環境に重大な影響が発生した場合、技術監査局が調査する。\n\n第173条（増殖対象の権利）\n\n無限増殖した物体が多数存在する場合であっても、個々の物体を直ちに削除してはならないという意味ではなく、システムへの影響を考慮して対応するものとする。\n第六章　ポーション適正使用法\n第174条（ポーションの適正使用）\n\nポーションは、その効果及び使用条件を理解したうえで使用するものとする。\n\n第175条（過剰使用）\n\n短時間に過剰なポーションを使用した場合、効果の重複及び予期しない副作用について調査することができる。\n\n第176条（ポーション依存対策）\n\n特定のポーションなしではゲーム進行が著しく困難になる状態が確認された場合、ゲームバランス上の問題として記録する。\n第七章　壁面保護法\n第177条（壁面の地位）\n\n壁面は、WALL KICKにおける移動及びゲーム進行の基盤として保護される。\n\n第178条（過剰な壁面負荷）\n\n同一の壁面に対して過度な負荷が発生した場合、壁面の状態を調査することができる。\n\n第179条（壁蹴りの免責）\n\n通常のゲームプレイとして行われる壁蹴りは、壁面保護法違反とはならない。\n\n第十六編　緊急事態法\n第180条（緊急事態の定義）\n\nゲーム世界の経済、自然環境、物理法則又は技術基盤に重大な危機が生じた場合、緊急事態として認定することができる。\n\n第181条（緊急事態宣言）\n\n秩序管理機構は、必要に応じて緊急事態宣言を発令する。\n\n第182条（経済非常事態）\n\n通貨の異常増加、通貨の急激な減少又は価格体系の崩壊が生じた場合、経済非常事態を宣言することができる。\n\n第183条（生態系非常事態）\n\nイノシシ、コウモリその他の生物の個体数が著しく減少した場合、生態系非常事態を宣言することができる。\n\n第184条（技術非常事態）\n\nゲームの進行、保存又は正常な動作が著しく損なわれた場合、技術非常事態を宣言することができる。\n\n第185条（緊急措置の解除）\n\n緊急事態の原因が解消された場合、秩序管理機構は宣言を解除する。\n\n第十七編　最終規定\n第186条（法典の解釈）\n\n本法典の解釈に疑義が生じた場合、秩序管理機構及び最高裁判所が必要に応じて解釈を示す。\n\n第187条（未規定事項）\n\n本法典に規定されていない事項については、既存の法律の趣旨及びゲーム世界の秩序を考慮して判断する。\n\n第188条（法典の改訂）\n\n本法典は、ゲーム世界の発展及び新たな事件の発生に応じて改訂することができる。\n\n第189条（施行）\n\n本法典は、制定日より施行する。ただし、個別の条項について別段の施行日を定めることができる。\n\n附属資料A　行為別・公式法的判定表\n以下は本法典の現時点での基本的な判定基準。\n行為\t法的評価\t関連条文\nConsoleでコインを増やす\t原則合法\t13・14条\nConsoleで敵を生成する\t原則合法\t13・15条\nConsoleで重力を変更する\t原則合法\t15条\nイノシシを殺害する\t環境侵害\t37・38条\nコウモリを殺害する\t環境侵害\t42・43条\nおばけを討伐する\t功徳\t57・58条\nボスを討伐する\t功徳\t60・61条\n高位ボスを討伐する\t特別功徳\t62・63条\n授業中にプレイする\t時間規律違反\t74条\n試験中にプレイする\t重大違反\t75条\n休み時間にプレイする\t原則合法\t82条\n休日にプレイする\t原則合法\t82条\nバグを発見する\t原則合法\t110・111条\n未知のレシピを発見する\t合法\t104条\n壁蹴りをする\t合法\t86条\n無限増殖が発生する\t調査対象\t171・172条\nイノシシを避けて通過する\t環境配慮行動\t162条\n\n附属資料B　複合判定の具体例\n事例1：授業中にボスを討伐した\n- 第61条：ボス討伐による功徳成立\n- 第74条：授業時間中プレイによる違反成立\n- 第67条：功徳と罪の併存\n判定：特別功徳及び時間規律違反。\n事例2：Consoleでコインを大量に増やした\n- 第13条：Console内行為は原則合法\n- 第14条：Console内の通貨操作は原則合法\n- 第18条：通常世界への影響は別途評価\n判定：原則合法。Console操作という理由だけで処罰してはならない。\n事例3：イノシシを大量に討伐した\n- 第38条：イノシシ殺害\n- 第39条：生態系への影響\n- 第40条：大量殺害の加重\n- 第51条：環境調査\n判定：重大な環境侵害として調査対象。\n事例4：コウモリを倒した後、おばけを討伐した\n- 第43条：コウモリ殺害による環境侵害\n- 第58条：おばけ討伐による功徳\n- 第67条：功徳と罪の併存\n判定：環境侵害1件及び功徳1件。相殺は認めない。\n事例5：休日にイノシシを倒した\n- 第82条：休日のプレイは合法\n- 第38条：イノシシ殺害は環境侵害\n判定：プレイ時間は合法だが、環境侵害は成立する。\n\n附属資料C　法律の改正・事件記録台帳\n今後、実際に起きたことを法律に反映するための記録様式。\n記録番号\t内容\t状態\nWK-001\tコイン大量増加事件\t詳細調査待ち\nWK-002\tConsole特別法の制定\t制定経緯の記録待ち\nWK-003\t生態系保護制度\t本草案で新設\nWK-004\t功徳制度\t本草案で新設\nWK-005\t時間規律制度\t本草案で新設\n\n\n最後に：この法典の運用方針\nこの法体系では、次の原則を特に重要なものとして扱う。\nWALL KICK 五大秩序原則\n1. Consoleの自由\n   \n   Console内での行為は原則として合法。通常世界と特別な区別を設ける。\n2. 自然環境の尊重\n   \n   イノシシやコウモリは生態系の一員であり、安易な殺害は環境侵害となる。\n3. 功徳の独立性\n   \n   おばけ及びボスの討伐は功徳として評価される。ただし、他の罪は消えない。\n4. 時間規律の遵守\n   \n   授業中や試験中のプレイは違反となる。休日や休み時間は原則自由。\n5. 歴史の保存\n   \n   過去の事件を記録し、そこから法律を制定・改正する。\n\n次に整備すべき重要なもの\n法律をさらに完成させるなら、次は法典の周辺制度も整備したい。\n- 功徳帳・罪状記録簿：討伐功績と違反履歴を別々に管理する。\n- 生態系保護条例：イノシシ・コウモリ以外の生物についても保護対象を定める。\n- 歴代重大事件録：実際に起きた事件を時系列で整理する。\n- 裁判判例集：過去の判断を蓄積して、類似事件の基準にする。\n- 法改正履歴：どの事件をきっかけに、どの条文が追加されたのか記録する。\nこの法典はまだ第一版の草案。特にコイン大量増加事件の詳細、Consoleの具体的な扱い、ゲーム内に存在する動物・敵の全種類が分かれば、条文をさらに細分化できる。";
+
+const WKL_KEY = 'wallKickLaw_v1';
+const WKL_PHYS_DEFAULT = { g: GRAVITY, vx: JUMP_VX, vy: JUMP_VY };
+const WKL_MERIT = { 2: '小功徳', 4: '大功徳', 5: '特大功徳', 6: '至高功徳' };
+const WKL_SANCTION = ['', '記録・注意', '警告', '特別警告', '一定期間の機能制限（記録のみ）', '特別な秩序回復措置（記録のみ）'];
+const WKL_ANIMAL = {
+  boar: { name: 'イノシシ', arts: '第37・38・39条', decl: 'イノシシ絶滅危機宣言', declArt: '第41・183条' },
+  bat: { name: 'コウモリ', arts: '第42・43・44条', decl: '夜間環境保護宣言', declArt: '第46・183条' }
+};
+const WKL_TIME = {
+  free: '自由時間・申告なし', study: '学習時間', class: '授業中', permit: '授業中（先生の許可あり）', exam: '試験中'
+};
+
+function wklDefaultData() {
+  return {
+    seq: 0, hisSeq: 100, cases: [], history: [], recipes: [], gacha: [],
+    stats: { boarKill: 0, batKill: 0, boarPass: 0, ghostKill: 0, bossKill: 0 },
+    recent: { boar: [], bat: [] }, decl: {},
+    time: { mode: 'free', at: 0 }
+  };
+}
+
+let wklData = wklDefaultData();
+let wklLoadFailed = false;
+try {
+  const raw = localStorage.getItem(WKL_KEY);
+  if (raw) {
+    const d = JSON.parse(raw);
+    const base = wklDefaultData();
+    wklData = Object.assign(base, d);
+    wklData.stats = Object.assign(wklDefaultData().stats, d.stats);
+    wklData.recent = Object.assign(wklDefaultData().recent, d.recent);
+  }
+} catch (e) {
+  // 読めない記録は上書きせず、別のキーに退避する（第153条）
+  wklLoadFailed = true;
+  try { localStorage.setItem(WKL_KEY + '_broken', localStorage.getItem(WKL_KEY)); } catch (e2) {}
+}
+
+function wklSave() {
+  try { localStorage.setItem(WKL_KEY, JSON.stringify(wklData)); } catch (e) {}
+}
+
+let wklPlay = null;   // 現在のプレイ1回分の集計
+function wklNewPlay() { return { env: {}, time: null, flags: {}, merit: 0, crime: new Set(), ids: new Set() }; }
+
+function wklStageName() {
+  const c = STAGES[currentDifficulty];
+  return c ? c.name : String(currentDifficulty || 'メニュー');
+}
+
+// ---------- お知らせ ----------
+const wklToastBox = document.createElement('div');
+wklToastBox.id = 'wkl-toasts';
+document.getElementById('game-wrapper').appendChild(wklToastBox);
+function wklToast(text, type) {
+  const el = document.createElement('div');
+  el.className = 'wkl-toast ' + (type || '');
+  el.textContent = text;
+  wklToastBox.appendChild(el);
+  while (wklToastBox.children.length > 3) wklToastBox.firstChild.remove();
+  setTimeout(() => el.remove(), 2600);
+}
+
+// ---------- 事件記録（功徳と違反は別々に残し、相殺しない：第66〜68条） ----------
+function wklAddCase(o) {
+  const c = Object.assign({
+    id: 'WK-C' + String(++wklData.seq).padStart(5, '0'),
+    at: Date.now(), stage: wklStageName(), count: 1, revisions: []
+  }, o);
+  wklData.cases.push(c);
+  // 古い「調査」「環境配慮」だけを整理する。功徳と違反は消さない
+  if (wklData.cases.length > 600) {
+    const i = wklData.cases.findIndex(x => x.kind === 'inquiry' || x.kind === 'care');
+    if (i >= 0) wklData.cases.splice(i, 1);
+  }
+  if (wklPlay) wklPlay.ids.add(c.id);
+  wklSave();
+  return c;
+}
+function wklCase(id) { return wklData.cases.find(c => c.id === id); }
+
+// 歴史記録（第151条の10項目）。分からない項目は「未確定」と書く（第152条）
+function wklHistory(o) {
+  const h = Object.assign({
+    no: 'WK-HIS-' + String(++wklData.hisSeq).padStart(3, '0'),
+    name: '', cat: 'その他の重大事件', at: Date.now(), place: wklStageName(),
+    summary: '', cause: '未確定', impact: '未確定', action: '記録して保存', laws: '', verdict: '調査中', revisions: []
+  }, o);
+  wklData.history.push(h);
+  wklSave();
+  return h;
+}
+
+// 秩序違反の制裁の重さ（第140・148条）。有効な違反の回数で上がる
+function wklSanction(cat, severe) {
+  const n = wklData.cases.filter(c => c.kind === 'violation' && c.cat === cat && !c.cancelled).length;
+  let lv = severe ? 2 : 1;
+  if (n >= 3) lv++;
+  if (n >= 10) lv++;
+  return Math.min(5, lv);
+}
+
+// ---------- 環境法 ----------
+function wklPrune(kind, now) {
+  wklData.recent[kind] = wklData.recent[kind].filter(t => now - t < WKL_CFG.crisisWindowMs);
+}
+
+function wklUpdateDeclarations() {
+  const now = Date.now();
+  let changed = false;
+  Object.keys(WKL_ANIMAL).forEach(kind => {
+    wklPrune(kind, now);
+    const a = WKL_ANIMAL[kind];
+    const active = wklData.decl[kind];
+    const n = wklData.recent[kind].length;
+    if (!active && n >= WKL_CFG.crisisCount) {
+      const h = wklHistory({
+        name: a.decl + '（生態系非常事態）', cat: '自然環境事件',
+        summary: '24時間以内の' + a.name + '討伐が' + n + '匹に達した。', cause: 'プレイヤーによる討伐',
+        impact: '個体数の著しい減少のおそれ', action: '宣言を発令。生態系回復措置として個体数を調査し、保護を優先する（第52・145条）',
+        laws: a.declArt, verdict: '宣言中'
+      });
+      wklData.decl[kind] = h.no;
+      wklToast(a.decl + ' 発令', 'bad');
+      changed = true;
+    } else if (active && n < WKL_CFG.crisisCount) {
+      const h = wklData.history.find(x => x.no === active);
+      if (h) {
+        h.revisions.push({ at: now, note: '原因が解消したため宣言を解除（第185条）', before: h.verdict });
+        h.verdict = '解除済み';
+      }
+      delete wklData.decl[kind];
+      wklToast(a.decl + ' 解除', 'good');
+      changed = true;
+    }
+  });
+  if (changed) wklSave();
+}
+
+function wklAnimalKill(kind) {
+  const a = WKL_ANIMAL[kind];
+  const now = Date.now();
+  wklData.stats[kind + 'Kill']++;
+  wklData.recent[kind].push(now);
+  wklPrune(kind, now);
+  if (!wklPlay) wklPlay = wklNewPlay();
+
+  let c = wklPlay.env[kind] && wklCase(wklPlay.env[kind]);
+  if (!c || c.cancelled) {
+    c = wklAddCase({
+      kind: 'violation', cat: 'env', title: a.name + '殺害（環境侵害）', laws: a.arts + '・第143条',
+      court: '環境裁判', verdict: '軽度違反', sanction: 0, count: 0
+    });
+    c.sanction = wklSanction('env', false);
+    wklPlay.env[kind] = c.id;
+    wklPlay.crime.add(c.id);
+    wklToast('環境侵害：' + a.name + 'の殺害', 'bad');
+  }
+  c.count++;
+
+  const inWindow = wklData.recent[kind].filter(t => now - t < WKL_CFG.massWindowMs).length;
+  if (!c.mass && (c.count >= WKL_CFG.massPerPlay || inWindow >= WKL_CFG.massWindowCount)) {
+    c.mass = true;
+    c.verdict = '重大違反';
+    c.title = kind === 'bat' ? '夜間生態系破壊罪' : 'イノシシ大量殺害（重大な環境侵害）';
+    c.laws += kind === 'bat' ? '・第45・144・145条' : '・第40・51・144・145条';
+    c.sanction = wklSanction('env', true);
+    wklHistory({
+      name: c.title, cat: '自然環境事件', summary: '短期間に' + a.name + 'が多数討伐された。',
+      cause: 'プレイヤーによる討伐', impact: '生態系への影響を調査', action: '環境調査と生態系回復措置（第51・145条）',
+      laws: c.laws, verdict: '重大違反'
+    });
+    wklToast(c.title, 'bad');
+  }
+  wklUpdateDeclarations();
+  wklSave();
+}
+
+// ---------- 功徳 ----------
+function wklMerit(grade, title, laws, key) {
+  if (!wklPlay) wklPlay = wklNewPlay();
+  // おばけは1プレイ分を1件にまとめる
+  let c = key && wklPlay.flags[key] && wklCase(wklPlay.flags[key]);
+  if (c && !c.cancelled) {
+    c.count++;
+    wklSave();
+    return c;
+  }
+  c = wklAddCase({ kind: 'merit', cat: 'merit', title: title, laws: laws, grade: grade, verdict: '功徳認定' });
+  if (key) wklPlay.flags[key] = c.id;
+  wklPlay.merit++;
+  wklToast('功徳：第' + grade + '級 ' + WKL_MERIT[grade], 'good');
+  return c;
+}
+
+function wklBossMerit(name) {
+  wklData.stats.bossKill++;
+  let grade = 4, laws = '第60・61条';
+  if (WKL_CFG.worldThreats.includes(name)) { grade = 6; laws = '第61・63条'; }
+  else if (WKL_CFG.highBosses.includes(name)) { grade = 5; laws = '第61・62条'; }
+  wklMerit(grade, 'ボス討伐：' + name, laws);
+  if (grade === 6) {
+    wklHistory({
+      name: '世界的脅威の排除：' + name, cat: '功績事件', summary: name + 'を討伐した。', cause: 'プレイヤーによる討伐',
+      impact: '世界の秩序と安全に貢献', laws: laws, verdict: '至高功徳'
+    });
+  }
+}
+
+// ---------- 敵を倒したときの窓口（game.js の各撃破処理から呼ぶ） ----------
+function wkLawKill(kind) {
+  if (gameState !== 'playing' || worldMute) return;   // スロー中の巻き戻されるコマは数えない
+  if (kind === 'bat' || kind === 'boar') wklAnimalKill(kind);
+  else if (kind === 'ghost') {
+    wklData.stats.ghostKill++;
+    wklMerit(2, 'おばけ討伐', '第57・58条', 'ghost');
+  }
+}
+
+// 画面内をまとめて消す攻撃（閃光の忍具・討伐の霊薬）
+function wkLawSweep(withNewEnemies) {
+  const top = cameraY - 30, bot = cameraY + canvas.height + 30;
+  const n = bats.filter(b => b.y > top && b.y < bot).length;
+  for (let i = 0; i < n; i++) wkLawKill('bat');
+  if (withNewEnemies) newEnemies.slice().forEach(e => wkLawKill(e.k));
+}
+
+// イノシシを倒さずにやり過ごした（第162条）
+function wkLawPassBoar() {
+  if (gameState !== 'playing' || worldMute) return;
+  wklData.stats.boarPass++;
+  if (!wklPlay) wklPlay = wklNewPlay();
+  let c = wklPlay.flags.pass && wklCase(wklPlay.flags.pass);
+  if (!c) {
+    c = wklAddCase({ kind: 'care', cat: 'env', title: 'イノシシを討伐せず通過（環境配慮行動）', laws: '第162条', verdict: '違反なし', count: 0 });
+    wklPlay.flags.pass = c.id;
+    wklToast('環境配慮行動', 'good');
+  }
+  c.count++;
+  wklSave();
+}
+
+// 味方ボス（還元）による討伐
+const wklBaseKangenKill = kangenKill;
+kangenKill = function (t) {
+  if (!t.dead) {
+    if (t.k === 'bat' && bats.includes(t.o)) wkLawKill('bat');
+    else if (t.k === 'ne' && newEnemies.includes(t.o)) wkLawKill(t.o.k);
+  }
+  wklBaseKangenKill(t);
+};
+
+// ---------- 時間規律法 ----------
+function wklTimeMode() {
+  const t = wklData.time;
+  if (t.mode !== 'free' && Date.now() - t.at > WKL_CFG.timeExpireMs) {
+    wklData.time = { mode: 'free', at: 0 };
+    wklSave();
+  }
+  return wklData.time.mode;
+}
+
+// 実際に操作したときだけ成立する（第78条2項）。1プレイにつき1件
+function wklCheckTime() {
+  if (gameState !== 'playing' || paused) return;
+  const mode = wklTimeMode();
+  if (mode !== 'class' && mode !== 'exam') return;
+  if (!wklPlay) wklPlay = wklNewPlay();
+  if (wklPlay.time === mode) return;
+  wklPlay.time = mode;
+  const exam = mode === 'exam';
+  const c = wklAddCase({
+    kind: 'violation', cat: 'time', title: exam ? '試験時間中のプレイ' : '授業時間中のプレイ',
+    laws: exam ? '第75・147条' : '第74・146条', court: '時間規律裁判',
+    verdict: exam ? '特別重大違反' : '軽度違反', sanction: 0
+  });
+  c.sanction = wklSanction('time', exam);
+  if (exam) c.sanction = Math.max(3, c.sanction);
+  wklPlay.crime.add(c.id);
+  wklSave();
+  wklToast('時間規律違反：' + c.title, 'bad');
+}
+
+const wklBaseKick = performKick;
+performKick = function () { wklCheckTime(); return wklBaseKick.apply(this, arguments); };
+const wklBaseSpin = performSpinAttack;
+performSpinAttack = function () { wklCheckTime(); return wklBaseSpin.apply(this, arguments); };
+const wklBaseTool = useTool;
+useTool = function () { wklCheckTime(); return wklBaseTool.apply(this, arguments); };
+
+// ---------- 通貨・経済秩序法 ----------
+// 経路が分かる処理は前後で残高を確認する。それ以外の増加は「経路未特定」として調査するだけで、没収しない
+let wklWallet = { coin: totalCoins, crystal: enchSave.crystals || 0 };
+let wklMoneyDepth = 0;
+
+function wklAudit(source) {
+  const now = { coin: totalCoins, crystal: enchSave.crystals || 0 };
+  if (!source) {
+    [['coin', 'コイン', WKL_CFG.econCoin], ['crystal', 'クリスタル', WKL_CFG.econCrystal]].forEach(m => {
+      const diff = now[m[0]] - wklWallet[m[0]];
+      if (!(diff > 0)) return;
+      wklAddCase({
+        kind: 'inquiry', cat: 'money', title: '通貨異常増加の調査：' + m[1] + ' +' + diff,
+        laws: '第13・14・24・25・28条', court: '経済裁判', verdict: '違反なし',
+        note: '種類：' + m[1] + ' ／ 増加量：' + diff + ' ／ 経路：未特定 ／ Console操作の有無：確認できない（操作の可能性あり） ／ 不具合の有無：未確認 ／ 経済への影響：残高 ' + now[m[0]] + '。通貨は没収しない。'
+      });
+      // 重大な経済事件として保存（第26条）
+      const big = diff >= m[2];
+      wklHistory({
+        name: m[1] + '通貨異常増加', cat: '経済事件', summary: '通常の報酬の処理を通らずに' + m[1] + 'が' + diff + '増加した。',
+        cause: '未確定', impact: big ? '経済非常事態の基準に到達（第182条）' : '残高 ' + now[m[0]],
+        action: big ? '経済非常事態を認定し状況を公表（第31・182条）。没収はしない' : '調査して記録。没収はしない',
+        laws: '第14・26・28・31条', verdict: '違反なし（調査記録）'
+      });
+      wklToast('経済監査局：' + m[1] + 'の増加を記録', '');
+    });
+  }
+  wklWallet = now;
+}
+
+// 正規の処理を包む：直前までの差は経路未特定、処理中の差は正規の取得
+function wklLegit(fn) {
+  return function () {
+    if (wklMoneyDepth === 0) wklAudit(null);
+    wklMoneyDepth++;
+    try { return fn.apply(this, arguments); }
+    finally {
+      wklMoneyDepth--;
+      if (wklMoneyDepth === 0) wklAudit('system');
+    }
+  };
+}
+
+quitGame = wklLegit(quitGame);
+
+// 画面のボタン操作（ショップでの購入など）は正規の経路
+window.addEventListener('click', () => { if (wklMoneyDepth === 0) wklAudit(null); }, true);
+window.addEventListener('click', () => { wklAudit('ui'); }, false);
+
+// ---------- ガチャ・錬金術・ポーション ----------
+function wklLogGacha(name, count, coin, crystal) {
+  if (coin <= 0 && crystal <= 0) return;   // 残高不足で引けなかった
+  wklData.gacha.push({ at: Date.now(), name: name, count: count, coin: coin, crystal: crystal });
+  if (wklData.gacha.length > 100) wklData.gacha.shift();
+  wklSave();
+}
+function wklWrapGacha(fn, name) {
+  const legit = wklLegit(fn);
+  return function (count) {
+    const c0 = totalCoins, k0 = enchSave.crystals || 0;
+    const r = legit.apply(this, arguments);
+    wklLogGacha(name, count === 10 ? 10 : 1, c0 - totalCoins, k0 - (enchSave.crystals || 0));
+    return r;
+  };
+}
+gachaOpen = wklWrapGacha(gachaOpen, 'エンチャントガチャ');
+if (typeof window.openTreasureChestGacha === 'function') {
+  window.openTreasureChestGacha = wklWrapGacha(window.openTreasureChestGacha, '忍具・秘宝ガチャ');
+}
+
+const wklBaseBrew = brewCombine;
+brewCombine = function () {
+  const before = new Set(brewSave.potions.map(p => p.uid));
+  const r = wklBaseBrew.apply(this, arguments);
+  brewSave.potions.filter(p => !before.has(p.uid)).forEach(p => {
+    const key = p.typeId + ':' + p.lv;
+    if (wklData.recipes.some(x => x.key === key)) return;
+    wklData.recipes.push({ key: key, name: p.name, at: Date.now() });
+    wklSave();
+    wklToast('レシピ記録簿に登録：' + p.name, 'good');
+  });
+  return r;
+};
+
+let wklPotionTimes = [];
+const wklBasePotion = window.useBattlePotion;
+window.useBattlePotion = function () {
+  const before = brewSave.potions.length;
+  if (gameState === 'playing' && getEquippedPotion()) wklCheckTime();
+  const r = wklBasePotion.apply(this, arguments);
+  if (brewSave.potions.length < before) {
+    const now = Date.now();
+    wklPotionTimes = wklPotionTimes.filter(t => now - t < WKL_CFG.potionWindowMs);
+    wklPotionTimes.push(now);
+    if (wklPotionTimes.length === WKL_CFG.potionCount) {
+      wklAddCase({ kind: 'inquiry', cat: 'tech', title: 'ポーション過剰使用の調査', laws: '第175条', court: '技術裁判', verdict: '違反なし' });
+    }
+  }
+  return r;
+};
+
+// ---------- 物理法則・技術管理 ----------
+let wklFloat = { y: null, n: 0 };
+function wklAnomaly(key, name, laws, summary, cat) {
+  if (!wklPlay) wklPlay = wklNewPlay();
+  if (wklPlay.flags[key]) return;
+  wklPlay.flags[key] = true;
+  // 原因が分からない異常は、利用者の違反にしない（第4条2項・第93条）
+  wklHistory({ name: name, cat: cat || '物理異常事件', summary: summary, action: '調査対象として記録', laws: laws, verdict: '違反なし（原因未確定）' });
+  wklToast(name + 'を記録', '');
+}
+
+function wklWatchPhysics() {
+  if (gameState !== 'playing' || worldMute || !player) return;
+  if (GRAVITY !== WKL_PHYS_DEFAULT.g) {
+    wklAnomaly('g' + GRAVITY, '重力異常', '第15・89・92条', '重力が ' + WKL_PHYS_DEFAULT.g + ' から ' + GRAVITY + ' になっている。');
+  }
+  if (JUMP_VX !== WKL_PHYS_DEFAULT.vx || JUMP_VY !== WKL_PHYS_DEFAULT.vy) {
+    wklAnomaly('jump', '跳躍パラメータの変更', '第15・92条', '壁けりの速度が変更されている。');
+  }
+  if (Math.abs(player.vx) > WKL_CFG.maxSpeed || Math.abs(player.vy) > WKL_CFG.maxSpeed) {
+    wklAnomaly('speed', '速度異常', '第90条', '通常の設定を超える速度を確認した。');
+  }
+  if (player.x < LEFT_WALL_X - 80 || player.x > RIGHT_WALL_X + 80) {
+    wklAnomaly('wall', '衝突判定異常', '第91条', 'キャラクターが壁を通り抜けた。');
+  }
+  const staged = CF.on || utBox.on || !!jstate.sharp || !!player.clashState || paused;
+  if (!staged && !player.onWall && wklFloat.y !== null && Math.abs(player.y - wklFloat.y) < 0.05 && Math.abs(player.vy) < 0.05) wklFloat.n++;
+  else wklFloat.n = 0;
+  wklFloat.y = player.y;
+  if (wklFloat.n >= WKL_CFG.floatFrames) wklAnomaly('float', '重力逃亡現象', '第88・169・170条', '空中で重力の影響を受けない状態が続いた。');
+  if (newEnemies.length > WKL_CFG.maxNewEnemies || projectiles.length > WKL_CFG.maxProjectiles) {
+    wklAnomaly('multi', '無限増殖の疑い', '第171・172条', '敵や弾が通常の仕様を超えて増えた。', '技術事件');
+  }
+}
+
+const wklBaseUpdate = update;
+update = function () {
+  const r = wklBaseUpdate.apply(this, arguments);
+  if (!paused) wklWatchPhysics();
+  return r;
+};
+
+// 実行時エラーは「不具合の発見」として記録する（第109〜111条）
+window.addEventListener('error', (e) => {
+  if (!e.message) return;
+  const msg = String(e.message).slice(0, 160);
+  if (wklData.history.some(h => h.summary === msg)) return;
+  if (wklData.history.filter(h => h.name === '不具合の発見').length >= 20) return;
+  wklHistory({ name: '不具合の発見', cat: '技術事件', summary: msg, laws: '第109・110・111条', verdict: '違法ではない（技術調査）' });
+});
+
+// ---------- 開始と結果 ----------
+const wklBaseStart = startGame;
+startGame = function () {
+  const r = wklBaseStart.apply(this, arguments);
+  wklPlay = wklNewPlay();
+  wklFloat = { y: null, n: 0 };
+  wklUpdateDeclarations();
+  return r;
+};
+
+const wklBaseFantasyDown = fantasyBossDown;
+fantasyBossDown = function () {
+  const name = activeBoss ? activeBoss.name : FAN_BOSS;
+  wklBaseFantasyDown.apply(this, arguments);
+  wklBossMerit(name);
+};
+
+const wklResultBox = document.createElement('div');
+wklResultBox.id = 'wkl-result';
+(function () {
+  const stats = document.querySelector('#screen-result .result-stats');
+  stats.parentNode.insertBefore(wklResultBox, stats.nextSibling);
+})();
+
+function wklRenderResult() {
+  const list = wklPlay ? Array.from(wklPlay.ids).map(wklCase).filter(Boolean) : [];
+  const m = list.filter(c => c.kind === 'merit' && !c.cancelled);
+  const v = list.filter(c => c.kind === 'violation' && !c.cancelled);
+  if (!m.length && !v.length) { wklResultBox.style.display = 'none'; return; }
+  const verdict = m.length && v.length ? '功徳及び違反の併存認定（相殺なし）' : (m.length ? '功徳認定' : '違反認定');
+  wklResultBox.textContent = '判定：' + verdict + ' ／ 功徳 ' + m.length + '件・違反 ' + v.length + '件';
+  wklResultBox.style.display = 'block';
+}
+
+// ほかの処理（トーテムや結界の復活など）がすべて終わったあとの結果を見る
+const wklBaseResult = wklLegit(showResult);
+showResult = function (isClear) {
+  const wasPlaying = gameState === 'playing';
+  const boss = activeBoss;
+  const bossName = boss ? boss.name : null;
+  const r = wklBaseResult.apply(this, arguments);
+  if (wasPlaying && isClear && gameState === 'clear' && bossName && !fanExitTaken && !(wklPlay && wklPlay.flags.boss)) {
+    if (!wklPlay) wklPlay = wklNewPlay();
+    wklPlay.flags.boss = true;
+    wklBossMerit(bossName);
+  }
+  if (gameState !== 'playing') wklRenderResult();
+  return r;
+};
+
+// ---------- 弁明・再審（第128・137・138・153条）。元の記録は消さずに履歴を残す ----------
+const WKL_APPEALS = {
+  time: [
+    { id: 'unknown', label: '授業中と知らなかった', laws: '第81条', verdict: '注意' },
+    { id: 'permit', label: '先生の許可があった', laws: '第79条', cancel: true },
+    { id: 'urgent', label: '緊急対応だった', laws: '第80条', cancel: true },
+    { id: 'wrong', label: '記録の誤り', laws: '第138条', cancel: true }
+  ],
+  env: [
+    { id: 'reason', label: '正当な理由があった', laws: '第38・43・142条', cancel: true },
+    { id: 'wrong', label: '記録の誤り', laws: '第138条', cancel: true }
+  ],
+  merit: [{ id: 'wrong', label: '討伐記録の誤り・対象の誤認', laws: '第65条', cancel: true }]
+};
+
+function wklAppeal(caseId, appealId) {
+  const c = wklCase(caseId);
+  if (!c || c.cancelled) return;
+  const a = (WKL_APPEALS[c.cat] || []).find(x => x.id === appealId);
+  if (!a) return;
+  c.revisions.push({ at: Date.now(), note: '弁明「' + a.label + '」（' + a.laws + '）', before: c.verdict });
+  if (a.cancel) {
+    c.cancelled = true;
+    c.verdict = c.kind === 'merit' ? '認定取消し' : '違反なし';
+    c.sanction = 0;
+  } else {
+    c.verdict = a.verdict;
+    c.sanction = 1;
+    c.appealed = true;
+  }
+  wklHistory({
+    name: '判定の訂正：' + c.id, cat: 'その他の重大事件', summary: c.title + ' の再審。', cause: '弁明：' + a.label + '（本人申告）',
+    impact: '判定を「' + c.verdict + '」に変更', laws: a.laws + '・第137・138条', verdict: c.verdict
+  });
+  wklSave();
+}
+
+// ---------- 法務院の画面 ----------
+const wklScreen = document.createElement('div');
+wklScreen.id = 'screen-law';
+wklScreen.className = 'overlay hidden';
+wklScreen.innerHTML =
+  '<div class="title-badge" style="background:#1E1E24;color:#FFD600;">ORDER BUREAU</div>' +
+  '<h2 class="wkl-h2">秩序管理機構</h2>' +
+  '<div class="wkl-tabs"></div><div class="wkl-body"></div>' +
+  '<button class="btn btn-back wkl-close">タイトルへ戻る</button>';
+document.getElementById('game-wrapper').appendChild(wklScreen);
+
+const wklOpenBtn = document.createElement('button');
+wklOpenBtn.id = 'wkl-open';
+document.getElementById('screen-title').appendChild(wklOpenBtn);
+
+function wklRefreshOpenBtn() {
+  const m = wklTimeMode();
+  wklOpenBtn.textContent = '法務院' + (m === 'free' ? '' : '｜' + WKL_TIME[m]);
+}
+
+const WKL_TABS = [['sum', '概況'], ['merit', '功徳帳'], ['crime', '罪状簿'], ['his', '歴史'], ['code', '法典']];
+let wklTab = 'sum';
+
+function wklEl(parent, tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text !== undefined) el.textContent = text;
+  parent.appendChild(el);
+  return el;
+}
+function wklDate(t) { return t ? new Date(t).toLocaleString('ja-JP') : '未確定'; }
+
+function wklCaseCard(body, c) {
+  const card = wklEl(body, 'div', 'wkl-card' + (c.cancelled ? ' off' : ''));
+  wklEl(card, 'div', 'wkl-t', c.title + (c.count > 1 ? ' ×' + c.count : ''));
+  wklEl(card, 'div', 'wkl-s', c.id + ' ／ ' + wklDate(c.at) + ' ／ ' + c.stage);
+  let line = '判定：' + c.verdict;
+  if (c.kind === 'merit') line += '（第' + c.grade + '級 ' + WKL_MERIT[c.grade] + '）';
+  if (c.sanction) line += ' ／ 制裁：第' + c.sanction + '級 ' + WKL_SANCTION[c.sanction];
+  wklEl(card, 'div', '', line);
+  wklEl(card, 'div', 'wkl-s', (c.court ? c.court + ' ／ ' : '') + c.laws);
+  if (c.note) wklEl(card, 'div', 'wkl-s', c.note);
+  c.revisions.forEach(r => wklEl(card, 'div', 'wkl-rev', '改訂 ' + wklDate(r.at) + '：' + r.note + ' ／ 変更前：' + r.before));
+  if (!c.cancelled && !c.appealed && WKL_APPEALS[c.cat] && (c.kind === 'merit' || c.kind === 'violation')) {
+    const sel = wklEl(card, 'select', 'wkl-select');
+    wklEl(sel, 'option', '', '弁明・再審を請求…').value = '';
+    WKL_APPEALS[c.cat].forEach(a => { wklEl(sel, 'option', '', a.label).value = a.id; });
+    sel.onchange = () => {
+      const a = WKL_APPEALS[c.cat].find(x => x.id === sel.value);
+      if (a && window.confirm('「' + a.label + '」として再審を請求しますか？\n事実と合う場合だけ請求してください。改訂履歴は残ります。')) {
+        wklAppeal(c.id, a.id);
+        wklRender();
+      } else sel.value = '';
+    };
+  }
+}
+
+function wklRender() {
+  const tabs = wklScreen.querySelector('.wkl-tabs');
+  tabs.innerHTML = '';
+  WKL_TABS.forEach(t => {
+    const b = wklEl(tabs, 'button', 'wkl-tab' + (wklTab === t[0] ? ' active' : ''), t[1]);
+    b.onclick = () => { wklTab = t[0]; wklRender(); };
+  });
+  const body = wklScreen.querySelector('.wkl-body');
+  body.innerHTML = '';
+  body.scrollTop = 0;
+  const live = wklData.cases.filter(c => !c.cancelled);
+
+  if (wklTab === 'sum') {
+    const t = wklEl(body, 'div', 'wkl-card');
+    wklEl(t, 'div', 'wkl-t', '時間区分の申告（時間規律法）');
+    const sel = wklEl(t, 'select', 'wkl-select');
+    Object.keys(WKL_TIME).forEach(k => { wklEl(sel, 'option', '', WKL_TIME[k]).value = k; });
+    sel.value = wklTimeMode();
+    sel.onchange = () => {
+      wklData.time = { mode: sel.value, at: Date.now() };
+      wklSave();
+      wklRefreshOpenBtn();
+    };
+    wklEl(t, 'div', 'wkl-s', '授業中・試験中を選んで操作すると違反が記録されます。申告は2時間で「申告なし」に戻ります。');
+
+    const s = wklData.stats;
+    const sum = wklEl(body, 'div', 'wkl-card');
+    wklEl(sum, 'div', 'wkl-t', '記録の集計（功徳と違反は相殺しない）');
+    [
+      '功徳：' + live.filter(c => c.kind === 'merit').length + '件 ／ 違反：' + live.filter(c => c.kind === 'violation').length + '件',
+      'おばけ討伐 ' + s.ghostKill + ' ／ ボス討伐 ' + s.bossKill,
+      'イノシシ討伐 ' + s.boarKill + ' ／ 通過 ' + s.boarPass + ' ／ コウモリ討伐 ' + s.batKill
+    ].forEach(x => wklEl(sum, 'div', '', x));
+
+    const d = wklEl(body, 'div', 'wkl-card');
+    wklEl(d, 'div', 'wkl-t', '発令中の宣言');
+    const act = Object.keys(wklData.decl);
+    if (!act.length) wklEl(d, 'div', '', 'なし');
+    act.forEach(k => wklEl(d, 'div', 'wkl-rev', WKL_ANIMAL[k].decl));
+
+    const inq = wklData.cases.filter(c => c.kind === 'inquiry' || c.kind === 'care').slice(-30).reverse();
+    if (inq.length) wklEl(body, 'div', 'wkl-t', '調査・環境配慮の記録');
+    inq.forEach(c => wklCaseCard(body, c));
+
+    const rc = wklEl(body, 'div', 'wkl-card');
+    wklEl(rc, 'div', 'wkl-t', 'レシピ記録簿（' + wklData.recipes.length + '）');
+    wklData.recipes.forEach(r => wklEl(rc, 'div', 'wkl-s', r.name + ' ／ ' + wklDate(r.at)));
+    const gc = wklEl(body, 'div', 'wkl-card');
+    wklEl(gc, 'div', 'wkl-t', 'ガチャの通貨消費記録（直近20件）');
+    wklData.gacha.slice(-20).reverse().forEach(g => {
+      wklEl(gc, 'div', 'wkl-s', wklDate(g.at) + ' ' + g.name + ' ' + g.count + '回：' + (g.coin > 0 ? 'コイン' + g.coin : 'クリスタル' + g.crystal));
+    });
+  } else if (wklTab === 'merit' || wklTab === 'crime') {
+    const kind = wklTab === 'merit' ? 'merit' : 'violation';
+    const list = wklData.cases.filter(c => c.kind === kind).reverse();
+    if (!list.length) wklEl(body, 'div', 'wkl-card', '記録はありません。');
+    list.slice(0, 100).forEach(c => wklCaseCard(body, c));
+  } else if (wklTab === 'his') {
+    const first = wklEl(body, 'div', 'wkl-card');
+    wklEl(first, 'div', 'wkl-t', 'WK-HIS-001 第一次コイン大量増加事件');
+    wklEl(first, 'div', '', '状態：実際の発生を確認・詳細未確定');
+    wklEl(first, 'div', 'wkl-s', '未確定：発生時期、発生原因、増加量、発生したシステム、当時の経済への影響、Console操作との関係。通貨制度と経済管理を検討する契機となった事件。');
+    const cand = wklEl(body, 'div', 'wkl-card off');
+    wklEl(cand, 'div', 'wkl-t', '登録候補（確定した歴史ではない）');
+    ['WK-HIS-002 イノシシ個体数減少事件（設定候補）', 'WK-HIS-003 コウモリ大量殺害事件（設定候補）',
+      'WK-HIS-004 重力異常事件（設定候補）', 'WK-HIS-005 Console特別法制定事件（制定経緯未確定）'].forEach(x => wklEl(cand, 'div', 'wkl-s', x));
+    wklData.history.slice().reverse().slice(0, 100).forEach(h => {
+      const card = wklEl(body, 'div', 'wkl-card');
+      wklEl(card, 'div', 'wkl-t', h.no + ' ' + h.name);
+      [['分類', h.cat], ['発生日時', wklDate(h.at)], ['発生場所', h.place], ['概要', h.summary], ['原因', h.cause],
+        ['影響', h.impact], ['対応', h.action], ['関連法令', h.laws], ['最終評価', h.verdict]].forEach(p => {
+        wklEl(card, 'div', 'wkl-s', p[0] + '：' + p[1]);
+      });
+      h.revisions.forEach(r => wklEl(card, 'div', 'wkl-rev', '改訂 ' + wklDate(r.at) + '：' + r.note + ' ／ 変更前：' + r.before));
+    });
+  } else {
+    wklEl(body, 'pre', 'wkl-code', WKL_CODE_TEXT);
+  }
+}
+
+function wklOpen() {
+  wklAudit(null);
+  wklUpdateDeclarations();
+  document.getElementById('screen-title').classList.add('hidden');
+  wklScreen.classList.remove('hidden');
+  wklRender();
+}
+wklOpenBtn.addEventListener('click', wklOpen);
+wklScreen.querySelector('.wkl-close').addEventListener('click', () => {
+  wklScreen.classList.add('hidden');
+  backToTitle();
+});
+
+const wklBaseBack = backToTitle;
+backToTitle = function () {
+  wklScreen.classList.add('hidden');
+  const r = wklBaseBack.apply(this, arguments);
+  wklRefreshOpenBtn();
+  return r;
+};
+
+setInterval(() => {
+  if (wklMoneyDepth === 0) wklAudit(null);
+  wklRefreshOpenBtn();
+}, 1000);
+
+wklUpdateDeclarations();
+wklRefreshOpenBtn();
+if (wklLoadFailed) wklToast('法務院の記録が読めないため、退避して新しく作成しました', 'bad');
+
+/* SPLIT18 */
+// ==========================================
+// 1. 法典（忍具）・ENDLESS篇・秩序篇の開幕・法廷・法務院の解禁
+// ==========================================
+const WKL_CODEX_ID = 'codex';
+const WKL_TRIAL_ALTITUDE = 25;   // 秩序篇の第1話で、この高さ(m)まで登ると開廷する
+
+function wklUnlocked() { return !!(wklData.trial && wklData.trial.done); }
+function wklHasCodex() { return toolOwned(WKL_CODEX_ID) > 0; }
+
+// ---------- 法典の条文を取り出す ----------
+function wklArticle(no) {
+  const lines = WKL_CODE_TEXT.split('\n');
+  const head = new RegExp('^第' + no + '条（');
+  const i = lines.findIndex(l => head.test(l));
+  if (i < 0) return '';
+  const out = [lines[i]];
+  for (let k = i + 1; k < lines.length; k++) {
+    if (/^第[0-9一二三四五六七八九十]+[条章編]/.test(lines[k]) || /^附属資料/.test(lines[k])) break;
+    if (lines[k].trim()) out.push(lines[k].trim());
+  }
+  return out.join('\n');
+}
+
+// ---------- 忍具「WALL KICK法典」 ----------
+TOOLS.push({
+  id: WKL_CODEX_ID, name: 'WALL KICK法典', price: 1500, max: 1, color: '#E7B94C',
+  desc: '一度買えば無くならない。全189条を読める。装備してZキーで「秩序の条」を唱えると、敵の弾とレーザーを消して約3秒守られる（1回の挑戦で1度）。',
+  icon: '<svg viewBox="0 0 48 48"><path d="M9 7h27a3 3 0 0 1 3 3v31H12a3 3 0 0 1-3-3z" fill="#3B1D2A" stroke="#E7B94C" stroke-width="2"/><path d="M12 41a3 3 0 0 1 0-6h27" fill="#F5E9C8" stroke="#E7B94C" stroke-width="2"/><path d="M24 12v17M17 17h14M17 17l-3 7h6zM31 17l-3 7h6zM20 29h8" stroke="#FDE68A" stroke-width="1.8" fill="none" stroke-linejoin="round"/></svg>'
+});
+(function () {
+  const tab = document.getElementById('shop-tab-tool');
+  if (tab) tab.textContent = '忍具 (' + TOOLS.length + ')';
+})();
+
+const wkl18BaseToolBuy = toolBuy;
+toolBuy = function (t) {
+  if (t.id === WKL_CODEX_ID && wklHasCodex()) { playSound('hit'); return; }
+  return wkl18BaseToolBuy.apply(this, arguments);
+};
+
+const wkl18BaseToolGrid = renderToolGrid;
+renderToolGrid = function () {
+  wkl18BaseToolGrid.apply(this, arguments);
+  const idx = TOOLS.findIndex(t => t.id === WKL_CODEX_ID);
+  const card = document.getElementById('skin-grid').children[idx];
+  if (!card) return;
+  card.classList.add('wkl-codex-card');
+  card.style.background = '';
+  const stat = card.querySelector('.jutsu-stat');
+  if (stat) stat.textContent = '買い切り ／ 使っても無くならない';
+  if (wklHasCodex()) {
+    const buy = card.querySelector('.jutsu-btn');
+    buy.textContent = '購入済み';
+    buy.className = 'jutsu-btn dim';
+    const read = document.createElement('button');
+    read.className = 'jutsu-btn buy';
+    read.textContent = '法典を読む';
+    read.onclick = wklOpenBook;
+    buy.parentNode.appendChild(read);
+  }
+};
+
+const wklBook = document.createElement('div');
+wklBook.id = 'wkl-book';
+wklBook.className = 'hidden';
+wklBook.innerHTML =
+  '<div class="wkl-book-head">WALL KICK 法典</div>' +
+  '<select class="wkl-book-toc"></select>' +
+  '<div class="wkl-book-page"></div>' +
+  '<button class="wkl-gold-btn">本を閉じる</button>';
+document.getElementById('game-wrapper').appendChild(wklBook);
+wklBook.querySelector('.wkl-gold-btn').onclick = () => wklBook.classList.add('hidden');
+
+function wklOpenBook() {
+  const page = wklBook.querySelector('.wkl-book-page');
+  const toc = wklBook.querySelector('.wkl-book-toc');
+  if (!page.childElementCount) {
+    const first = document.createElement('option');
+    first.textContent = '目次から開く…';
+    first.value = '';
+    toc.appendChild(first);
+    let n = 0;
+    WKL_CODE_TEXT.split('\n').forEach(line => {
+      if (!line.trim()) return;
+      const el = document.createElement('p');
+      el.textContent = line;
+      if (/^第[一二三四五六七八九十]+編|^附属資料/.test(line)) {
+        el.className = 'wkl-book-part';
+        el.id = 'wkl-part-' + (++n);
+        const o = document.createElement('option');
+        o.value = el.id;
+        o.textContent = line;
+        toc.appendChild(o);
+      } else if (/^第\d+条/.test(line)) el.className = 'wkl-book-art';
+      page.appendChild(el);
+    });
+    toc.onchange = () => {
+      const t = toc.value && document.getElementById(toc.value);
+      if (t) page.scrollTop = t.offsetTop - page.offsetTop;
+    };
+  }
+  wklBook.classList.remove('hidden');
+  playSound('kick');
+}
+
+// ゲーム中の効果：秩序の条（1回の挑戦で1度。本は無くならない）
+const wkl18BaseUseTool = useTool;
+useTool = function () {
+  if (wklScene.on) return;
+  if (gameState === 'playing' && !paused && toolRun && toolRun.id === WKL_CODEX_ID) {
+    if (toolRun.left <= 0 || toolLock > 0) return;
+    wklCheckTime();
+    toolRun.left--;
+    toolLock = 30;
+    projectiles = projectiles.filter(p => p.reflected);
+    bossLasers = [];
+    jstate.postInv = Math.max(jstate.postInv, 180);
+    const cx = player.x + player.size / 2, cy = player.y + player.size / 2;
+    jfx.push({ type: 'ring', x: cx, y: cy, t: 0, total: 34, color: '#FDE68A' });
+    jfx.push({ type: 'flash', t: 0, total: 14, color: '255,236,170' });
+    jfx.push({ type: 'banner', text: '秩序の条', sub: '第6条 世界の安定', color: '#FDE68A', t: 0, total: 70 });
+    spawnParticles(cx, cy, '#E7B94C', 28, false);
+    playSound('clear');
+    return;
+  }
+  return wkl18BaseUseTool.apply(this, arguments);
+};
+
+// 法務院の「法典」タブは、法典（忍具）を持っている人だけが読める
+const wkl18BaseRender = wklRender;
+wklRender = function () {
+  wkl18BaseRender.apply(this, arguments);
+  if (wklTab !== 'code' || wklHasCodex()) return;
+  const body = wklScreen.querySelector('.wkl-body');
+  body.innerHTML = '';
+  const c = wklEl(body, 'div', 'wkl-card');
+  wklEl(c, 'div', 'wkl-t', '法典を所持していません');
+  wklEl(c, 'div', '', 'ショップの「忍具」で「WALL KICK法典」を購入すると、全文を読めます。');
+};
+
+// ---------- 法務院は、開廷が終わるまで姿を見せない（記録だけは証拠として残る） ----------
+const wkl18BaseToast = wklToast;
+wklToast = function (text, type) { if (wklUnlocked()) wkl18BaseToast(text, type); };
+const wkl18BaseResultBox = wklRenderResult;
+wklRenderResult = function () {
+  if (!wklUnlocked()) { wklResultBox.style.display = 'none'; return; }
+  wkl18BaseResultBox();
+};
+const wkl18BaseOpenBtn = wklRefreshOpenBtn;
+wklRefreshOpenBtn = function () {
+  wkl18BaseOpenBtn();
+  wklOpenBtn.style.display = wklUnlocked() ? '' : 'none';
+};
+
+// ==========================================
+// 2. ENDLESS篇（日本列島篇〜THE FANTASY を1つにまとめる）と、秩序篇
+//    秩序篇の解禁は「THE FANTASY の出口から抜け出したこと」
+// ==========================================
+const WKL_ENDLESS_ARCS = ['japan', 'world', 'space', 'fantasy'];
+let wklEndlessArc = 'japan';
+
+const wklEndlessTab = document.createElement('button');
+wklEndlessTab.id = 'tab-endless';
+wklEndlessTab.className = 'story-tab';
+wklEndlessTab.textContent = '∞ ENDLESS篇';
+wklEndlessTab.onclick = () => switchStoryTab(wklEndlessArc);
+
+const wklEndlessSub = document.createElement('div');
+wklEndlessSub.id = 'endless-sub';
+
+function wklRegisterOrder() {
+  // 秩序篇のデータとタブは、split16 の登録処理に作ってもらう
+  const keep = currentStoryArc;
+  switchStoryTab('order');
+  currentStoryArc = keep;
+}
+
+function wklMergeTabs() {
+  if (!fanEscaped || wklEndlessTab.isConnected) return;
+  const row = document.querySelector('.story-tabs');
+  row.parentNode.insertBefore(wklEndlessSub, row.nextSibling);
+  WKL_ENDLESS_ARCS.forEach(a => {
+    const el = document.getElementById('tab-' + a);
+    if (el) wklEndlessSub.appendChild(el);
+  });
+  row.insertBefore(wklEndlessTab, row.firstChild);
+  document.getElementById('screen-story').classList.add('wkl-merged');
+}
+
+function wklRefreshStoryTag() {
+  const tag = document.querySelector('.btn-story .stage-tag');
+  if (!tag || !fanEscaped) return;
+  tag.textContent = 'ENDLESS篇 ＋ 秩序篇';
+}
+
+const wkl18BaseSwitch = switchStoryTab;
+switchStoryTab = function (arc) {
+  wkl18BaseSwitch.apply(this, arguments);
+  if (!fanEscaped) return;
+  wklMergeTabs();
+  wklRefreshStoryTag();
+  const isOrder = arc === 'order';
+  if (WKL_ENDLESS_ARCS.includes(arc)) wklEndlessArc = arc;
+  wklEndlessTab.classList.toggle('active', !isOrder);
+  wklEndlessSub.style.display = isOrder ? 'none' : 'flex';
+  const orderTab = document.getElementById('tab-order');
+  if (orderTab) orderTab.classList.toggle('active', isOrder);
+  if (isOrder && !wklUnlocked()) {
+    // 開廷が終わるまで、第1話しか進めない
+    document.querySelectorAll('#story-stage-list .story-item').forEach((el, i) => {
+      if (i === 0) el.classList.add('wkl-first');
+      else { el.classList.add('locked'); el.onclick = null; }
+    });
+  }
+};
+
+function wklSetupEndless() {
+  if (!fanEscaped) return;
+  wklRegisterOrder();
+  wklMergeTabs();
+  wklRefreshStoryTag();
+}
+
+// ==========================================
+// 3. 演出の土台（秩序篇の開幕と法廷で共通）
+// ==========================================
+const wklSceneEl = document.createElement('div');
+wklSceneEl.id = 'wkl-scene';
+wklSceneEl.innerHTML =
+  '<canvas width="840" height="1440"></canvas>' +
+  '<div class="wkl-scene-ui"></div>' +
+  '<button class="wkl-ff">早送り ▶▶</button>';
+document.getElementById('game-wrapper').appendChild(wklSceneEl);
+const wklCv = wklSceneEl.querySelector('canvas');
+const wklCx = wklCv.getContext('2d');
+const wklUi = wklSceneEl.querySelector('.wkl-scene-ui');
+const wklFf = wklSceneEl.querySelector('.wkl-ff');
+
+const wklScene = { on: false, kind: '', ph: '', t: 0, all: 0, raf: 0, last: 0, parts: [], shake: 0, flash: 0, ev: {} };
+
+const wk01 = v => Math.max(0, Math.min(1, v));
+const wkEase = v => { v = wk01(v); return v * v * (3 - 2 * v); };
+const wkOut = v => 1 - Math.pow(1 - wk01(v), 3);
+const wkBack = v => { v = wk01(v) - 1; return 1 + v * v * (2.7 * v + 1.7); };
+const WK_SERIF = '"Shippori Mincho", "Yu Mincho", serif';
+const WK_ROUND = '"M PLUS Rounded 1c", sans-serif';
+
+function wkSound(fn) { try { fn(); } catch (e) {} }
+function wkTone(type, f0, f1, dur, vol, delay) { wkSound(() => cnTone(type, f0, f1, delay || 0, dur, vol)); }
+function wkNoise(dur, vol, f0, f1) { wkSound(() => cnNoise(dur, vol, 'bandpass', f0, f1, 0)); }
+function wkBell(f, vol) { wkTone('sine', f, 0, 2.2, vol); wkTone('sine', f * 2.76, 0, 1.1, vol * 0.35); }
+function wkBoom() { wkTone('sine', 110, 30, 0.7, 0.35); wkNoise(0.5, 0.12, 300, 80); }
+
+// 1回だけ実行する
+function wkOnce(key, fn) { if (!wklScene.ev[key]) { wklScene.ev[key] = true; fn(); } }
+
+function wkPhase(ph) {
+  wklScene.ph = ph;
+  wklScene.t = 0;
+  wklScene.ev = {};
+  wklUi.innerHTML = '';
+  wklFf.style.display = '';
+}
+
+function wkSceneStart(kind, ph) {
+  wklScene.on = true;
+  wklScene.kind = kind;
+  wklScene.parts = [];
+  wklScene.shake = 0;
+  wklScene.flash = 0;
+  wklScene.all = 0;
+  wklScene.prevBgm = bgmOn;
+  bgmOn = false;
+  if (bgmCurrent) { bgmCurrent.pause(); bgmCurrent = null; }
+  wklSceneEl.style.display = 'block';
+  wkPhase(ph);
+  wklScene.last = performance.now();
+  cancelAnimationFrame(wklScene.raf);
+  wklScene.raf = requestAnimationFrame(wkSceneLoop);
+}
+
+function wkSceneStop() {
+  wklScene.on = false;
+  cancelAnimationFrame(wklScene.raf);
+  wklSceneEl.style.display = 'none';
+  wklUi.innerHTML = '';
+  bgmOn = wklScene.prevBgm;
+}
+
+function wkSceneLoop(now) {
+  if (!wklScene.on) return;
+  const dt = Math.min(3, Math.max(0, (now - wklScene.last) / (1000 / 60)));
+  wklScene.last = now;
+  wklScene.t += dt;
+  wklScene.all += dt;
+  const c = wklCx;
+  c.setTransform(2, 0, 0, 2, 0, 0);
+  c.clearRect(0, 0, 420, 720);
+  c.save();
+  if (wklScene.shake > 0.3) {
+    c.translate((Math.random() - 0.5) * wklScene.shake, (Math.random() - 0.5) * wklScene.shake);
+    wklScene.shake *= Math.pow(0.9, dt);
+  }
+  try {
+    if (wklScene.kind === 'intro') wkDrawIntro(c, wklScene.t);
+    else wkDrawTrial(c, wklScene.t);
+  } catch (err) {
+    console.error('[wkl-scene]', err);
+    wkSceneFail();
+    return;
+  }
+  wkDrawParts(c, dt);
+  c.restore();
+  if (wklScene.flash > 0.01) {
+    c.fillStyle = 'rgba(255,248,220,' + wk01(wklScene.flash) + ')';
+    c.fillRect(0, 0, 420, 720);
+    wklScene.flash *= Math.pow(0.88, dt);
+  }
+  if (wklScene.on) wklScene.raf = requestAnimationFrame(wkSceneLoop);
+}
+
+// 演出で例外が出ても、ゲームが止まったままにならないようにする
+function wkSceneFail() {
+  const kind = wklScene.kind;
+  wkSceneStop();
+  if (kind === 'trial') wkFinishTrial();
+  else { wklData.orderIntro = true; wklSave(); openStorySelect(); }
+}
+
+function wkBurst(x, y, n, col, sp, o) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = sp * (0.3 + Math.random() * 0.7);
+    wklScene.parts.push(Object.assign({
+      x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 40 + Math.random() * 40,
+      max: 80, col: col, size: 1.5 + Math.random() * 3, g: 0.08, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3
+    }, o || {}));
+  }
+  if (wklScene.parts.length > 420) wklScene.parts.splice(0, wklScene.parts.length - 420);
+}
+function wkDrawParts(c, dt) {
+  const list = wklScene.parts;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const p = list[i];
+    p.life -= dt;
+    if (p.life <= 0) { list.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.rot += p.vr * dt;
+    c.save();
+    c.globalAlpha = wk01(p.life / 30);
+    c.translate(p.x, p.y); c.rotate(p.rot);
+    c.fillStyle = p.col;
+    c.fillRect(-p.size / 2, -p.size, p.size, p.size * 2);
+    c.restore();
+  }
+}
+
+function wkText(c, text, x, y, size, col, o) {
+  o = o || {};
+  c.save();
+  c.font = (o.weight || 800) + ' ' + size + 'px ' + (o.font || WK_SERIF);
+  c.textAlign = o.align || 'center';
+  c.textBaseline = 'middle';
+  if (o.alpha !== undefined) c.globalAlpha *= wk01(o.alpha);
+  if (o.glow) { c.shadowColor = o.glow; c.shadowBlur = 18; }
+  if (o.stroke) { c.lineWidth = o.sw || 5; c.lineJoin = 'round'; c.strokeStyle = o.stroke; c.strokeText(text, x, y); }
+  c.fillStyle = col;
+  c.fillText(text, x, y);
+  c.restore();
+}
+
+function wkWrap(c, text, maxW) {
+  const out = [];
+  let cur = '';
+  for (const ch of text) {
+    if (ch === '\n') { out.push(cur); cur = ''; continue; }
+    if (c.measureText(cur + ch).width > maxW && cur) { out.push(cur); cur = ch; } else cur += ch;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+function wkGold(c, y0, y1) {
+  const g = c.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, '#FFF3C4'); g.addColorStop(0.45, '#E7B94C'); g.addColorStop(0.7, '#9C6B1E'); g.addColorStop(1, '#F6D57A');
+  return g;
+}
+
+function wkSky(c, top, bottom) {
+  const g = c.createLinearGradient(0, 0, 0, 720);
+  g.addColorStop(0, top); g.addColorStop(1, bottom);
+  c.fillStyle = g;
+  c.fillRect(-20, -20, 460, 760);
+}
+
+// 回転する法陣
+function wkSigil(c, x, y, r, rot, alpha, col) {
+  if (r <= 1 || alpha <= 0) return;
+  c.save();
+  c.translate(x, y);
+  c.globalAlpha *= wk01(alpha);
+  c.strokeStyle = col || '#E7B94C';
+  c.lineWidth = 1.2;
+  [1, 0.86, 0.5].forEach(k => { c.beginPath(); c.arc(0, 0, r * k, 0, 6.2832); c.stroke(); });
+  c.save();
+  c.rotate(rot);
+  for (let i = 0; i < 48; i++) {
+    const a = i / 48 * 6.2832, k = i % 4 === 0 ? 0.88 : 0.94;
+    c.beginPath(); c.moveTo(Math.cos(a) * r * k, Math.sin(a) * r * k); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); c.stroke();
+  }
+  c.restore();
+  [1, -1].forEach(dir => {
+    c.save();
+    c.rotate(rot * dir * 1.6);
+    c.beginPath();
+    for (let i = 0; i <= 3; i++) {
+      const a = i / 3 * 6.2832 + (dir < 0 ? Math.PI : 0);
+      const px = Math.cos(a) * r * 0.84, py = Math.sin(a) * r * 0.84;
+      if (i) c.lineTo(px, py); else c.moveTo(px, py);
+    }
+    c.stroke();
+    c.restore();
+  });
+  c.restore();
+}
+
+function wkRays(c, x, y, n, len, rot, alpha) {
+  if (alpha <= 0) return;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.globalCompositeOperation = 'lighter';
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, len);
+  g.addColorStop(0, 'rgba(255,226,140,' + 0.35 * wk01(alpha) + ')');
+  g.addColorStop(1, 'rgba(255,226,140,0)');
+  c.fillStyle = g;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.2832;
+    c.beginPath(); c.moveTo(0, 0);
+    c.lineTo(Math.cos(a - 0.07) * len, Math.sin(a - 0.07) * len);
+    c.lineTo(Math.cos(a + 0.07) * len, Math.sin(a + 0.07) * len);
+    c.closePath(); c.fill();
+  }
+  c.restore();
+}
+
+function wkMotes(c, t, alpha) {
+  c.save();
+  for (let i = 0; i < 38; i++) {
+    const x = (i * 97.3) % 420 + Math.sin(t * 0.012 + i) * 10;
+    const y = 720 - ((t * (0.25 + (i % 5) * 0.09) + i * 53) % 760);
+    c.globalAlpha = wk01(alpha) * (0.25 + 0.5 * Math.abs(Math.sin(t * 0.03 + i)));
+    c.fillStyle = '#FDE68A';
+    c.fillRect(x, y, 1.5 + (i % 3), 1.5 + (i % 3));
+  }
+  c.restore();
+}
+
+// 主人公の忍者（装備中のスキンと剣）
+function wkHero(c, x, y, s, rot) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot || 0);
+  c.scale(s, s);
+  try { drawFighterOn(c, getCurrentSkin(), getCurrentSword(), { x: 0, y: 0, facing: 1, swordAngle: -0.5 }); } catch (e) {}
+  c.restore();
+}
+
+// ==========================================
+// 4. 秩序篇 開幕の演出
+// ==========================================
+const WKL_BOOKS = [
+  { name: '日本列島篇', col: '#B91C1C', hi: '#F87171' },
+  { name: '世界篇', col: '#1D4ED8', hi: '#60A5FA' },
+  { name: '宇宙編', col: '#4C1D95', hi: '#A78BFA' },
+  { name: 'THE FANTASY', col: '#9D174D', hi: '#F9A8D4' }
+];
+
+function wkBookShape(c, x, y, w, h, col, hi, label, rot) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.shadowColor = hi; c.shadowBlur = 16;
+  c.fillStyle = '#F5E9C8'; c.fillRect(-w / 2 + 5, -h / 2 + 5, w, h);
+  c.shadowBlur = 0;
+  const g = c.createLinearGradient(-w / 2, 0, w / 2, 0);
+  g.addColorStop(0, '#0F0A14'); g.addColorStop(0.14, col); g.addColorStop(1, hi);
+  c.fillStyle = g; c.fillRect(-w / 2, -h / 2, w, h);
+  c.strokeStyle = '#E7B94C'; c.lineWidth = 2;
+  c.strokeRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12);
+  wkText(c, label, 3, 0, label.length > 8 ? 11 : 14, '#FFF7DC', { stroke: '#0F0A14', sw: 3 });
+  c.restore();
+}
+
+const WKL_INTRO_LEN = { silence: 190, gather: 330, bind: 250, gate: 270 };
+
+function wkDrawIntro(c, t) {
+  const ph = wklScene.ph, W = wklScene.all;
+  if (ph === 'silence') {
+    wkSky(c, '#000000', '#05030A');
+    wkOnce('n', () => wkNoise(2.5, 0.04, 200, 900));
+    const a = wkEase(t / 40) * (1 - wkEase((t - 150) / 35));
+    wkText(c, '終わりのない物語を、君は抜け出した。', 210, 270, 17, '#E5E7EB', { alpha: a });
+    wkText(c, 'その外側には――理（ことわり）があった。', 210, 305, 15, '#FDE68A', { alpha: wkEase((t - 60) / 40) * (1 - wkEase((t - 150) / 35)) });
+    const lw = wkOut((t - 90) / 80) * 420;
+    c.fillStyle = '#FFF7DC'; c.shadowColor = '#FDE047'; c.shadowBlur = 20;
+    c.fillRect(210 - lw / 2, 399, lw, 2);
+    c.shadowBlur = 0;
+    wkHero(c, 210, 520, 1.5 * wkEase(t / 60), 0);
+    if (t > WKL_INTRO_LEN.silence) wkPhase('gather');
+  } else if (ph === 'gather') {
+    wkSky(c, '#0A0718', '#1B1233');
+    wkMotes(c, W, 0.8);
+    wkSigil(c, 210, 340, 190 * wkOut(t / 80), t * 0.006, 0.4);
+    wkText(c, 'これまでの物語が、ひとつに集う', 210, 90, 18, '#FFF7DC', { alpha: wkEase(t / 40), glow: '#E7B94C' });
+    WKL_BOOKS.forEach((b, i) => {
+      const k = wkOut((t - 20 - i * 40) / 70);
+      if (k <= 0) return;
+      wkOnce('b' + i, () => wkBell([392, 494, 587, 740][i], 0.09));
+      const pull = wkEase((t - 230) / 90);
+      const a = -Math.PI * 0.75 + i * Math.PI / 2 + pull * 5.2;
+      const r = (130 + 330 * (1 - k)) * (1 - pull);
+      wkBookShape(c, 210 + Math.cos(a) * r, 340 + Math.sin(a) * r * 1.05, 92 * (1 - pull * 0.5), 124 * (1 - pull * 0.5),
+        b.col, b.hi, b.name, (1 - k) * 4 + Math.sin(W * 0.03 + i) * 0.08 + pull * 5);
+      if (Math.random() < 0.25) wkBurst(210 + Math.cos(a) * r, 340 + Math.sin(a) * r, 1, b.hi, 1.2, { g: 0 });
+    });
+    wkRays(c, 210, 340, 14, 380, t * 0.008, wkEase((t - 270) / 50));
+    if (t > WKL_INTRO_LEN.gather) {
+      wklScene.flash = 1; wklScene.shake = 18; wkBoom();
+      wkBurst(210, 340, 120, '#FDE68A', 9);
+      wkPhase('bind');
+    }
+  } else if (ph === 'bind') {
+    wkSky(c, '#0A0718', '#241640');
+    wkRays(c, 210, 330, 16, 400, W * 0.004, 0.8);
+    wkSigil(c, 210, 330, 195, W * 0.005, 0.55);
+    wkMotes(c, W, 1);
+    const k = wkBack(t / 45);
+    wkBookShape(c, 210, 330, 180 * k, 236 * k, '#1F1235', '#5B3A91', ' ', Math.sin(W * 0.02) * 0.03);
+    wkText(c, '∞', 213, 292, 70 * k, wkGold(c, 262, 322), { glow: '#E7B94C' });
+    wkText(c, 'ENDLESS篇', 213, 365, 27 * k, '#FFF7DC', { stroke: '#0F0A14' });
+    WKL_BOOKS.forEach((b, i) => {
+      wkText(c, b.name, 210, 490 + i * 27, 14, b.hi, { alpha: wkEase((t - 60 - i * 18) / 25), stroke: '#0F0A14', sw: 3 });
+    });
+    wkText(c, '四つの物語は束ねられ、一冊になった', 210, 130, 16, '#FFF7DC', { alpha: wkEase((t - 130) / 40) });
+    if (t > WKL_INTRO_LEN.bind) wkPhase('gate');
+  } else {
+    wkSky(c, '#FFF9E6', '#C9A45C');
+    const open = wkEase((t - 50) / 110);
+    wkRays(c, 210, 360, 20, 460, t * 0.004, 1);
+    wkSigil(c, 210, 330, 150 + open * 40, t * 0.008, 0.9, '#8A5A12');
+    wkOnce('open', () => { wkNoise(2.2, 0.1, 100, 1200); wkBell(196, 0.16); });
+    // 左右に開く秩序の門
+    [-1, 1].forEach(s => {
+      c.save();
+      c.translate(210 + s * (105 + open * 175), 360);
+      const g = c.createLinearGradient(-105, 0, 105, 0);
+      g.addColorStop(0, '#1B1233'); g.addColorStop(0.5, '#33245C'); g.addColorStop(1, '#140D28');
+      c.fillStyle = g; c.fillRect(-105, -390, 210, 780);
+      c.strokeStyle = '#E7B94C'; c.lineWidth = 3;
+      for (let i = 0; i < 4; i++) c.strokeRect(-88, -370 + i * 188, 176, 172);
+      wkSigil(c, -s * 105, -30, 74, t * 0.01 * s, 0.9);
+      c.restore();
+    });
+    const ta = wkEase((t - 130) / 40);
+    wkText(c, 'NEW CHAPTER', 210, 235, 13, '#7C4A03', { alpha: ta, font: WK_ROUND });
+    c.save();
+    c.translate(210, 330);
+    const sc = 1 + (1 - wkOut((t - 130) / 30)) * 1.6;
+    c.scale(sc, sc);
+    wkText(c, '秩 序 篇', 0, 0, 62, '#2A1B4A', { alpha: ta, stroke: '#FFF7DC', sw: 9, glow: '#FFFFFF' });
+    c.restore();
+    if (t > 132) wkOnce('title', () => { wklScene.shake = 14; wkBoom(); wkBurst(210, 330, 70, '#FFF7DC', 7); });
+    wkHero(c, 210, 560 - open * 30, 1.7, 0);
+    if (t > 190) wkOnce('btn', () => {
+      wklFf.style.display = 'none';
+      wkButtons([
+        { label: '秩序の門をくぐる', cls: 'gold', fn: () => { wkEndIntro(); startGame('story', 'order', 0); } },
+        { label: 'あとで挑む', fn: () => { wkEndIntro(); openStorySelect(); } }
+      ]);
+    });
+  }
+}
+
+function wkButtons(list, note) {
+  wklUi.innerHTML = '';
+  if (note) {
+    const n = document.createElement('div');
+    n.className = 'wkl-note';
+    n.textContent = note;
+    wklUi.appendChild(n);
+  }
+  list.forEach(o => {
+    const b = document.createElement('button');
+    b.className = 'wkl-choice' + (o.cls ? ' ' + o.cls : '');
+    b.textContent = o.label;
+    b.onclick = () => { playSound('kick'); o.fn(); };
+    wklUi.appendChild(b);
+  });
+}
+
+function wkPlayIntro() {
+  if (wklScene.on) return;
+  wklSetupEndless();
+  screenTitle.classList.add('hidden');
+  screenStory.classList.add('hidden');
+  screenResult.classList.add('hidden');
+  wkSceneStart('intro', 'silence');
+}
+function wkEndIntro() {
+  wklData.orderIntro = true;
+  wklSave();
+  wkSceneStop();
+}
+
+// ==========================================
+// 5. 法廷（秩序篇の第1話で開廷）
+// ==========================================
+let wkTrial = null;
+
+// 記録を、罪状・功徳ごとにまとめる。記録に無いことは裁かない（第4・127・129条）
+function wkCollect() {
+  const live = wklData.cases.filter(c => !c.cancelled);
+  const group = (kind, keyOf) => {
+    const map = new Map();
+    live.filter(c => c.kind === kind).forEach(c => {
+      const k = keyOf(c);
+      if (!map.has(k)) map.set(k, { title: k, cat: c.cat, laws: c.laws, grade: c.grade || 0, verdict: c.verdict, ids: [], n: 0 });
+      const g = map.get(k);
+      g.ids.push(c.id);
+      g.n += c.count || 1;
+      if (wkRank(c.verdict) > wkRank(g.verdict)) { g.verdict = c.verdict; g.laws = c.laws; }
+    });
+    return Array.from(map.values());
+  };
+  const crimes = group('violation', c => c.title).sort((a, b) => wkRank(b.verdict) - wkRank(a.verdict));
+  const merits = group('merit', c => c.title).sort((a, b) => b.grade - a.grade);
+  return { crimes: crimes, merits: merits, inquiries: live.filter(c => c.kind === 'inquiry' && c.cat === 'money').length };
+}
+function wkRank(v) { return ['違反なし', '注意', '軽度違反', '重大違反', '特別重大違反'].indexOf(v); }
+
+function wkSay(lines, next) {
+  wkTrial.lines = lines;
+  wkTrial.li = 0;
+  wkTrial.lt = 0;
+  wkTrial.next = next;
+}
+function wkAdvance() {
+  if (!wklScene.on || wklScene.kind !== 'trial' || !wkTrial || !wkTrial.lines) return;
+  const line = wkTrial.lines[wkTrial.li];
+  if (wkTrial.lt * 0.8 < line.length) { wkTrial.lt = line.length * 2; return; }
+  wkTrial.li++;
+  wkTrial.lt = 0;
+  playSound('kick');
+  if (wkTrial.li >= wkTrial.lines.length) {
+    const next = wkTrial.next;
+    wkTrial.lines = null;
+    if (next) next();
+  }
+}
+
+function wkStartTrial() {
+  if (wklScene.on || wklUnlocked()) return;
+  const shot = document.createElement('canvas');
+  shot.width = canvas.width; shot.height = canvas.height;
+  shot.getContext('2d').drawImage(canvas, 0, 0);
+  wkTrial = { shot: shot, data: wkCollect(), lines: null, li: 0, lt: 0, plead: 0, answers: [], result: null };
+  wkSceneStart('trial', 'bind');
+}
+
+function wkGo(ph) {
+  wkPhase(ph);
+  wkTrial.lines = null;
+}
+
+function wkToCourt() {
+  wkGo('court');
+  const codex = wklHasCodex()
+    ? '……ほう。法典を持っているのか。ならば条文を確かめながら聞くがいい。'
+    : '法典を持たぬ者にも、法は等しく適用される。条文は私が読み上げよう。';
+  wkSay([
+    'ここは WALL KICK 最高裁判所。\n私は秩序管理機構の裁定官。（第130条）',
+    '君の登ってきた道は、歴史記録院に残っている。\n裁くのは、記録に残る行いだけだ。（第127条）',
+    '証拠の足りぬことは、罪としない。（第129条）\nそして、君には弁明の機会がある。（第128条）',
+    codex
+  ], () => { wkGo('evidence'); });
+}
+
+function wkToPlead() {
+  wkGo('plead');
+  wkTrial.plead = 0;
+  if (!wkTrial.data.crimes.length) {
+    wkSay(['罪状簿は白紙だ。\n弁明を求めるべき事柄は、ひとつもない。'], wkToBalance);
+    return;
+  }
+  wkAskPlead();
+}
+
+function wkAskPlead() {
+  const g = wkTrial.data.crimes[wkTrial.plead];
+  if (!g) { wkToBalance(); return; }
+  wklFf.style.display = 'none';
+  const apply = (a) => {
+    if (a) g.ids.forEach(id => wklAppeal(id, a.id));
+    wkTrial.answers.push({ title: g.title, plea: a ? a.label : '認める' });
+    g.pleaded = a || null;
+    g.verdict = a ? (a.cancel ? '違反なし' : a.verdict) : g.verdict;
+    wklUi.innerHTML = '';
+    wklScene.shake = 6; wkBell(a ? 523 : 262, 0.1);
+    const msg = !a
+      ? '認めるのだな。偽らぬ姿勢は、記録に値する。'
+      : (a.cancel ? '弁明を聞き届ける。（' + a.laws + '）\nこの件は「違反なし」とし、改訂の履歴を残す。'
+        : '故意ではないと認める。（' + a.laws + '）\nこの件は「' + a.verdict + '」とする。');
+    wkSay([msg], () => { wkTrial.plead++; wkAskPlead(); });
+  };
+  const list = [{ label: '事実と認める', cls: 'gold', fn: () => apply(null) }];
+  (WKL_APPEALS[g.cat] || []).forEach(a => list.push({ label: '弁明：' + a.label, fn: () => apply(a) }));
+  wkButtons(list, '事実に合うものを選んでください（' + (wkTrial.plead + 1) + ' / ' + wkTrial.data.crimes.length + '）');
+}
+
+function wkToBalance() { wkGo('balance'); }
+
+function wkJudge() {
+  const crimes = wkTrial.data.crimes.filter(g => g.verdict !== '違反なし');
+  const merits = wkTrial.data.merits;
+  let worst = '違反なし';
+  crimes.forEach(g => { if (wkRank(g.verdict) > wkRank(worst)) worst = g.verdict; });
+  let title, sub, col;
+  if (merits.length && crimes.length) { title = '功徳及び違反の\n併存認定'; sub = '最も重い違反：' + worst; col = '#B45309'; }
+  else if (merits.length) { title = '功徳認定'; sub = '認定すべき違反なし'; col = '#B45309'; }
+  else if (crimes.length) { title = worst; sub = '認定すべき功徳なし'; col = '#B91C1C'; }
+  else { title = '違反なし'; sub = '記録に、罪は認められない'; col = '#047857'; }
+  let sanction = 0;
+  wklData.cases.forEach(c => { if (c.kind === 'violation' && !c.cancelled) sanction = Math.max(sanction, c.sanction || 0); });
+  return { title: title, sub: sub, col: col, crimes: crimes.length, merits: merits.length, sanction: sanction };
+}
+
+function wkToVerdict() {
+  wkTrial.result = wkJudge();
+  wkGo('verdict');
+}
+
+function wkFinishTrial() {
+  if (!wklUnlocked()) {
+    const r = (wkTrial && wkTrial.result) || wkJudge0();
+    wklData.trial = { done: true, at: Date.now(), verdict: r.title.replace('\n', ''), crimes: r.crimes, merits: r.merits };
+    wklHistory({
+      name: '秩序篇 第一回公判', cat: 'その他の重大事件', place: '秩序篇 第1話',
+      summary: '出口を抜けた者の記録を審理した。功徳' + r.merits + '件、違反' + r.crimes + '件。',
+      cause: '秩序領域への到達', impact: '法務院を開く',
+      action: '弁明を聴取し判決。' + ((wkTrial && wkTrial.answers.map(a => a.title + '＝' + a.plea).join('、')) || '弁明の対象なし'),
+      laws: '第126〜138条・第66〜68条', verdict: r.title.replace('\n', '')
+    });
+    wklSave();
+  }
+  wkTrial = null;
+  wklRefreshOpenBtn();
+  // 登りを再開。直後にやられないように、少しの間だけ守る
+  if (gameState === 'playing') {
+    if (paused) resumeGame();
+    jstate.postInv = Math.max(jstate.postInv, 180);
+    wklToast('法務院 解禁：タイトル画面の左上から開けます', 'good');
+  }
+}
+function wkJudge0() { return { title: '違反なし', crimes: 0, merits: 0 }; }
+
+// ---------- 法廷の絵 ----------
+function wkChain(c, x0, y0, x1, y1, k, phase) {
+  if (k <= 0) return;
+  const ex = x0 + (x1 - x0) * k, ey = y0 + (y1 - y0) * k;
+  const len = Math.hypot(ex - x0, ey - y0), a = Math.atan2(ey - y0, ex - x0);
+  c.save();
+  c.translate(x0, y0); c.rotate(a);
+  c.shadowColor = '#FDE047'; c.shadowBlur = 8;
+  c.strokeStyle = '#E7B94C';
+  for (let d = 0, i = 0; d < len; d += 13, i++) {
+    c.lineWidth = i % 2 ? 4 : 2.5;
+    c.beginPath();
+    c.ellipse(d, Math.sin(d * 0.04 + phase) * 2 * (1 - k), 9, i % 2 ? 2.5 : 6, 0, 0, 6.2832);
+    c.stroke();
+  }
+  c.restore();
+}
+
+function wkCourtBg(c, W, rise) {
+  wkSky(c, '#05030F', '#24173F');
+  wkSigil(c, 210, 175, 165, W * 0.0025, 0.22);
+  wkRays(c, 210, -30, 11, 560, Math.sin(W * 0.004) * 0.1, 0.55 * rise);
+  // 奥の柱
+  [[38, 0.55], [92, 0.35], [328, 0.35], [382, 0.55]].forEach((p, i) => {
+    const w = p[1] > 0.4 ? 34 : 22, top = 90 + (p[1] > 0.4 ? 0 : 60);
+    const y = top + (1 - wkOut(rise * 1.3 - i * 0.07)) * 600;
+    const g = c.createLinearGradient(p[0] - w / 2, 0, p[0] + w / 2, 0);
+    g.addColorStop(0, '#2A2048'); g.addColorStop(0.4, '#8D7BB8'); g.addColorStop(1, '#171029');
+    c.save();
+    c.globalAlpha = p[1] + 0.25;
+    c.fillStyle = g; c.fillRect(p[0] - w / 2, y, w, 520 - top);
+    c.fillStyle = wkGold(c, y - 14, y); c.fillRect(p[0] - w / 2 - 7, y - 12, w + 14, 12);
+    c.fillRect(p[0] - w / 2 - 7, y + 520 - top, w + 14, 10);
+    c.restore();
+  });
+  // 市松の床
+  const hz = 500;
+  for (let r = 0; r < 9; r++) {
+    const y0 = hz + Math.pow(r / 9, 1.8) * 240, y1 = hz + Math.pow((r + 1) / 9, 1.8) * 240;
+    for (let i = -9; i < 9; i++) {
+      const px = (y, k) => 210 + k * (18 + (y - hz) * 0.42);
+      c.fillStyle = (r + i) & 1 ? '#120C24' : '#2D2150';
+      c.beginPath();
+      c.moveTo(px(y0, i), y0); c.lineTo(px(y0, i + 1), y0); c.lineTo(px(y1, i + 1), y1); c.lineTo(px(y1, i), y1);
+      c.closePath(); c.fill();
+    }
+  }
+  c.fillStyle = '#E7B94C'; c.fillRect(0, hz - 1, 420, 2);
+}
+
+// 裁定官：金の面と法衣。顔は光の中にある
+function wkArbiter(c, x, y, s, W, alpha) {
+  if (alpha <= 0) return;
+  c.save();
+  c.translate(x, y + Math.sin(W * 0.03) * 3);
+  c.scale(s, s);
+  c.globalAlpha *= wk01(alpha);
+  wkSigil(c, 0, -46, 62, -W * 0.01, 0.8);
+  const robe = c.createLinearGradient(-70, 0, 70, 0);
+  robe.addColorStop(0, '#0B0718'); robe.addColorStop(0.5, '#3A2670'); robe.addColorStop(1, '#0B0718');
+  c.fillStyle = robe; c.strokeStyle = '#E7B94C'; c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(-24, -22);
+  c.bezierCurveTo(-58, -4, -62, 50, -80, 100);
+  c.quadraticCurveTo(0, 82, 80, 100);
+  c.bezierCurveTo(62, 50, 58, -4, 24, -22);
+  c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = wkGold(c, -20, 90);
+  c.beginPath(); c.moveTo(-9, -18); c.lineTo(9, -18); c.lineTo(14, 88); c.lineTo(0, 96); c.lineTo(-14, 88); c.closePath(); c.fill();
+  c.fillStyle = '#140D28';
+  [0, 22, 44].forEach(dy => { c.beginPath(); c.moveTo(0, dy - 6); c.lineTo(6, dy); c.lineTo(0, dy + 6); c.lineTo(-6, dy); c.closePath(); c.fill(); });
+  // 頭巾と面
+  c.fillStyle = '#150E2B';
+  c.beginPath(); c.moveTo(0, -92); c.bezierCurveTo(40, -84, 38, -28, 26, -18); c.lineTo(-26, -18); c.bezierCurveTo(-38, -28, -40, -84, 0, -92); c.fill(); c.stroke();
+  c.fillStyle = wkGold(c, -74, -24);
+  c.beginPath(); c.moveTo(0, -74); c.lineTo(20, -62); c.lineTo(16, -36); c.lineTo(0, -22); c.lineTo(-16, -36); c.lineTo(-20, -62); c.closePath(); c.fill();
+  c.shadowColor = '#FFFFFF'; c.shadowBlur = 10; c.fillStyle = '#FFFFFF';
+  c.fillRect(-13, -53, 10, 2.5); c.fillRect(3, -53, 10, 2.5);
+  c.beginPath(); c.arc(0, -66, 2.8, 0, 6.2832); c.fill();
+  c.restore();
+}
+
+function wkPan(c, x, y, col, stones) {
+  c.strokeStyle = '#E7B94C'; c.lineWidth = 1.5;
+  c.beginPath(); c.moveTo(x, y); c.lineTo(x - 30, y + 54); c.moveTo(x, y); c.lineTo(x + 30, y + 54); c.stroke();
+  for (let i = 0; i < Math.min(10, stones); i++) {
+    const row = i < 4 ? 0 : (i < 7 ? 1 : 2);
+    const j = i < 4 ? i : (i < 7 ? i - 4 : i - 7);
+    const sx = x - [21, 14, 7][row] + j * 14, sy = y + 50 - row * 11;
+    c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 9;
+    c.beginPath(); c.moveTo(sx, sy - 8); c.lineTo(sx + 7, sy); c.lineTo(sx, sy + 5); c.lineTo(sx - 7, sy); c.closePath(); c.fill();
+    c.shadowBlur = 0;
+  }
+  c.fillStyle = wkGold(c, y + 54, y + 70);
+  c.beginPath(); c.moveTo(x - 36, y + 55); c.quadraticCurveTo(x, y + 82, x + 36, y + 55); c.closePath(); c.fill();
+}
+
+function wkScale(c, x, y, s, tilt, left, right) {
+  c.save();
+  c.translate(x, y);
+  c.scale(s, s);
+  c.fillStyle = wkGold(c, -20, 150);
+  c.fillRect(-4, -8, 8, 150);
+  c.beginPath(); c.moveTo(-34, 152); c.lineTo(34, 152); c.lineTo(18, 138); c.lineTo(-18, 138); c.closePath(); c.fill();
+  c.beginPath(); c.arc(0, -14, 9, 0, 6.2832); c.fill();
+  const dx = Math.cos(tilt) * 96, dy = Math.sin(tilt) * 96;
+  c.strokeStyle = wkGold(c, -30, 30); c.lineWidth = 6; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(-dx, -dy); c.lineTo(dx, dy); c.stroke();
+  if (left !== null) wkPan(c, -dx, -dy, '#FDE68A', left);
+  if (right !== null) wkPan(c, dx, dy, '#F43F5E', right);
+  c.restore();
+}
+
+function wkSpeech(c) {
+  if (!wkTrial.lines) return;
+  const full = wkTrial.lines[wkTrial.li];
+  const shown = full.slice(0, Math.floor(wkTrial.lt * 0.8));
+  c.save();
+  c.fillStyle = 'rgba(8,5,20,0.94)'; c.fillRect(14, 566, 392, 112);
+  c.strokeStyle = '#E7B94C'; c.lineWidth = 2; c.strokeRect(14, 566, 392, 112);
+  c.lineWidth = 1; c.strokeRect(19, 571, 382, 102);
+  c.fillStyle = '#140D28'; c.fillRect(30, 554, 86, 24); c.strokeRect(30, 554, 86, 24);
+  wkText(c, '裁定官', 73, 567, 13, '#FDE68A');
+  c.font = '700 14px ' + WK_SERIF; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillStyle = '#F8FAFC';
+  wkWrap(c, shown, 360).slice(0, 4).forEach((l, i) => c.fillText(l, 30, 589 + i * 21));
+  if (shown.length >= full.length) wkText(c, '▼ タップ', 372, 662 + Math.sin(wklScene.all * 0.12) * 2, 10, '#FDE68A', { font: WK_ROUND });
+  c.restore();
+}
+
+// 功徳帳と罪状簿の1行
+function wkSlate(c, x, y, w, g, isCrime, k) {
+  const ox = (1 - wkBack(k)) * (isCrime ? 220 : -220);
+  c.save();
+  c.translate(x + ox, y);
+  c.globalAlpha *= wk01(k * 2);
+  c.fillStyle = isCrime ? '#2B0B18' : '#2C220A';
+  c.fillRect(0, 0, w, 52);
+  c.strokeStyle = isCrime ? '#F43F5E' : '#E7B94C'; c.lineWidth = 1.5; c.strokeRect(0, 0, w, 52);
+  c.font = '800 11px ' + WK_SERIF; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillStyle = '#FFF7ED';
+  wkWrap(c, g.title, w - 14).slice(0, 2).forEach((l, i) => c.fillText(l, 7, 6 + i * 14));
+  c.font = '800 10px ' + WK_ROUND; c.fillStyle = isCrime ? '#FDA4AF' : '#FDE68A';
+  c.fillText((isCrime ? g.verdict : '第' + g.grade + '級 ' + WKL_MERIT[g.grade]) + (g.n > 1 ? '  ×' + g.n : ''), 7, 36);
+  c.restore();
+}
+
+function wkDrawTrial(c, t) {
+  const ph = wklScene.ph, W = wklScene.all, d = wkTrial.data;
+  if (wkTrial.lines) wkTrial.lt += 1;
+  if (ph === 'bind') {
+    c.drawImage(wkTrial.shot, 0, 0, 420, 720);
+    c.fillStyle = 'rgba(5,3,15,' + 0.78 * wkEase(t / 70) + ')'; c.fillRect(-20, -20, 460, 760);
+    wkOnce('stop', () => { wklScene.flash = 0.9; wklScene.shake = 20; wkBoom(); });
+    wkSigil(c, 210, 360, 130 * wkOut((t - 30) / 60), t * 0.015, 0.9);
+    [[-20, 60], [440, 130], [-20, 640], [440, 600], [-20, 340], [440, 380]].forEach((p, i) => {
+      const k = wkOut((t - 45 - i * 13) / 22);
+      wkChain(c, p[0], p[1], 210 + (i % 2 ? 12 : -12), 360 + (Math.floor(i / 2) - 1) * 12, k, t * 0.3);
+      if (k > 0.97) wkOnce('c' + i, () => {
+        wklScene.shake = 11; wkTone('square', 180 - i * 12, 60, 0.16, 0.12); wkNoise(0.12, 0.12, 3000, 800);
+        wkBurst(210, 360, 16, '#FDE68A', 5);
+      });
+    });
+    wkHero(c, 210, 360, 2.1, Math.sin(t * 0.6) * 0.12 * (1 - wkEase((t - 120) / 40)));
+    const ta = wkEase((t - 135) / 15);
+    c.save(); c.translate(210, 190); const sc = 1 + (1 - ta) * 1.4; c.scale(sc, sc);
+    wkText(c, '停 止 せ よ', 0, 0, 40, '#FFF7DC', { alpha: ta, stroke: '#3B0A12', sw: 7, glow: '#F43F5E' });
+    c.restore();
+    if (t > 137) wkOnce('halt', () => { wklScene.shake = 22; wkBoom(); wkBell(98, 0.2); });
+    wkText(c, '秩序の名において、開廷する', 210, 535, 16, '#FDE68A', { alpha: wkEase((t - 175) / 30) });
+    if (t > 250) { wklScene.flash = 1; wkToCourt(); }
+    return;
+  }
+
+  const rise = ph === 'court' ? wkEase(t / 100) : 1;
+  wkCourtBg(c, W, rise);
+  wkMotes(c, W, 0.5);
+
+  if (ph === 'court') {
+    wkOnce('gong', () => { wkBell(131, 0.22); wkBell(196, 0.1); });
+    wkScale(c, 210, -190 + wkBack(t / 110) * 296, 1.35, Math.sin(W * 0.025) * 0.06, 0, 0);
+    wkArbiter(c, 210, 408, 1.35, W, wkEase((t - 60) / 60));
+    const a = wkEase((t - 20) / 30) * (1 - wkEase((t - 200) / 60));
+    wkText(c, 'WALL KICK 最高裁判所', 210, 52, 20, '#FFF7DC', { alpha: Math.max(a, 0.85 * wkEase((t - 200) / 60)), glow: '#E7B94C' });
+    wkText(c, '― 総合秩序裁判 ―', 210, 78, 12, '#FDE68A', { alpha: wkEase((t - 50) / 30) });
+    wkSpeech(c);
+  } else if (ph === 'evidence') {
+    wkText(c, '証 拠 開 示', 210, 36, 22, '#FFF7DC', { glow: '#E7B94C' });
+    wkText(c, '功徳帳', 108, 82, 17, '#FDE68A');
+    wkText(c, '罪状簿', 312, 82, 17, '#FDA4AF');
+    const cols = [[d.merits, 14, false], [d.crimes, 216, true]];
+    let total = 0;
+    cols.forEach((col, side) => {
+      const list = col[0];
+      list.slice(0, 7).forEach((g, i) => {
+        const k = wk01((t - 40 - i * 36 - side * 18) / 28);
+        if (k <= 0) return;
+        wkOnce('s' + side + '_' + i, () => { wkTone(col[2] ? 'sawtooth' : 'sine', col[2] ? 147 : 659 + i * 40, 0, 0.35, 0.08); wklScene.shake = col[2] ? 7 : 2; });
+        wkSlate(c, col[1], 102 + i * 58, 190, g, col[2], k);
+      });
+      if (!list.length) wkText(c, '記録なし', col[1] + 95, 128, 13, '#94A3B8', { alpha: wkEase((t - 50) / 30) });
+      if (list.length > 7) wkText(c, 'ほか ' + (list.length - 7) + ' 項目', col[1] + 95, 522, 11, '#CBD5E1', { alpha: wkEase((t - 300) / 30) });
+      total = Math.max(total, Math.min(7, list.length));
+    });
+    if (d.inquiries) wkText(c, '経路未特定の通貨 ' + d.inquiries + '件：証拠不足につき罪としない（第129条）', 210, 546, 10, '#A7F3D0', { alpha: wkEase((t - 120) / 30) });
+    if (t > 90 + total * 36) wkOnce('btn', () => wkButtons([{ label: d.crimes.length ? '弁明にうつる' : '審理を続ける', cls: 'gold', fn: wkToPlead }]));
+  } else if (ph === 'plead') {
+    const g = d.crimes[wkTrial.plead] || null;
+    wkArbiter(c, 210, g && !wkTrial.lines ? 112 : 360, g && !wkTrial.lines ? 0.7 : 1.35, W, 1);
+    if (g && !wkTrial.lines) {
+      c.save();
+      c.fillStyle = 'rgba(8,5,20,0.93)'; c.fillRect(24, 190, 372, 196);
+      c.strokeStyle = '#F43F5E'; c.lineWidth = 2; c.strokeRect(24, 190, 372, 196);
+        wkText(c, '罪状', 210, 208, 12, '#FDA4AF');
+        wkText(c, g.title, 210, 232, g.title.length > 18 ? 14 : 18, '#FFF7ED');
+        wkText(c, '記録 ' + g.n + '件 ／ ' + g.verdict + ' ／ ' + g.laws, 210, 256, g.laws.length > 24 ? 9 : 11, '#FDE68A', { font: WK_ROUND });
+        const m = g.laws.match(/第(\d+)/);
+        const body = m ? wklArticle(m[1]) : '';
+        c.font = '700 12px ' + WK_SERIF; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillStyle = '#E2E8F0';
+        wkWrap(c, body, 340).slice(0, 6).forEach((l, i) => c.fillText(l, 40, 276 + i * 18));
+      c.restore();
+    }
+    wkSpeech(c);
+  } else if (ph === 'balance') {
+    const both = d.merits.length && d.crimes.some(g => g.verdict !== '違反なし');
+    const crimesLeft = d.crimes.filter(g => g.verdict !== '違反なし').length;
+    const split = wkEase((t - 190) / 45);
+    wkArbiter(c, 210, 140, 0.9, W, 1);
+    if (split <= 0) {
+      const sway = Math.sin(t * 0.09) * 0.3 * (1 - wkEase(t / 190) * 0.4);
+      wkScale(c, 210, 290, 1.25, sway, d.merits.length, crimesLeft);
+      wkText(c, both ? '功徳で、罪は消えるのか。' : '天秤が、記録を量る。', 210, 520, 18, '#FFF7DC', { alpha: wkEase((t - 20) / 30) });
+    } else {
+      wkOnce('split', () => {
+        wklScene.flash = 1; wklScene.shake = 24; wkBoom(); wkNoise(1, 0.15, 4000, 400);
+        wkBurst(210, 300, 110, '#FDE68A', 10);
+      });
+      wkScale(c, 210 - 100 * split, 305, 0.72, 0, d.merits.length, null);
+      wkScale(c, 210 + 100 * split, 305, 0.72, 0, null, crimesLeft);
+      c.fillStyle = '#FFF7DC'; c.shadowColor = '#FDE047'; c.shadowBlur = 24;
+      c.fillRect(209, 360 - 150 * split, 2, 300 * split);
+      c.shadowBlur = 0;
+      wkText(c, '功徳 ' + d.merits.length, 102, 468, 20, '#FDE68A', { alpha: split });
+      wkText(c, '違反 ' + crimesLeft, 318, 468, 20, '#FDA4AF', { alpha: split });
+      wkText(c, '功徳は罪を消さず、', 210, 525, 21, '#FFF7DC', { alpha: wkEase((t - 240) / 30), glow: '#E7B94C' });
+      wkText(c, '罪は功徳を消さない。', 210, 557, 21, '#FFF7DC', { alpha: wkEase((t - 285) / 30), glow: '#E7B94C' });
+      wkText(c, '二つの記録は、別々に量る（第66・67条）', 210, 592, 11, '#CBD5E1', { alpha: wkEase((t - 320) / 30) });
+    }
+    if (t > 345) wkOnce('btn', () => wkButtons([{ label: '判決を聞く', cls: 'gold', fn: wkToVerdict }]));
+  } else if (ph === 'verdict') {
+    const r = wkTrial.result;
+    wkArbiter(c, 210, 150, 1.0, W, 1);
+    wkText(c, '判 決', 210, 276, 30, '#FFF7DC', { alpha: wkEase((t - 15) / 25), glow: '#E7B94C' });
+    wkOnce('roll', () => { for (let i = 0; i < 12; i++) wkTone('triangle', 90 + i * 6, 70, 0.08, 0.09, i * 0.09); });
+    const unroll = wkOut((t - 20) / 45);
+    const h = 220 * unroll;
+    if (h > 4) {
+      c.save();
+      c.fillStyle = '#F5E9C8'; c.fillRect(40, 305, 340, h);
+      c.fillStyle = wkGold(c, 296, 312); c.fillRect(28, 298, 364, 12); c.fillRect(28, 305 + h, 364, 12);
+      c.beginPath(); c.rect(40, 310, 340, Math.max(0, h - 6)); c.clip();
+      const lines = r.title.split('\n');
+      const stamp = wk01((t - 105) / 12);
+      if (stamp > 0) {
+        c.save();
+        c.translate(210, 385);
+        const sc = 1 + (1 - wkEase(stamp)) * 2.2;
+        c.scale(sc, sc);
+        c.globalAlpha = stamp;
+        lines.forEach((l, i) => wkText(c, l, 0, (i - (lines.length - 1) / 2) * 38, l.length > 8 ? 26 : 34, r.col));
+        c.restore();
+      }
+      wkText(c, r.sub, 210, 450, 14, '#3F2A0A', { alpha: wkEase((t - 130) / 20) });
+      wkText(c, '功徳 ' + r.merits + '項目 ／ 違反 ' + r.crimes + '項目', 210, 474, 12, '#3F2A0A', { alpha: wkEase((t - 145) / 20) });
+      wkText(c, r.sanction ? '制裁：第' + r.sanction + '級 ' + WKL_SANCTION[r.sanction] : '制裁：なし', 210, 497, 12, '#7F1D1D', { alpha: wkEase((t - 160) / 20) });
+      // 朱印
+      const k = wk01((t - 180) / 10);
+      if (k > 0) {
+        c.save();
+        c.translate(342, 410); c.rotate(-0.22);
+        const sc = 1 + (1 - k) * 2; c.scale(sc, sc);
+        c.globalAlpha = 0.82 * k;
+        c.strokeStyle = '#B91C1C'; c.lineWidth = 3; c.strokeRect(-24, -24, 48, 48);
+        wkText(c, '秩序', 0, -9, 15, '#B91C1C'); wkText(c, '之印', 0, 11, 15, '#B91C1C');
+        c.restore();
+      }
+      c.restore();
+    }
+    if (t > 108) wkOnce('stamp', () => { wklScene.shake = 22; wkBoom(); wkBurst(210, 385, 50, r.col, 7); });
+    if (t > 184) wkOnce('seal', () => { wklScene.shake = 16; wkBoom(); });
+    if (r.sanction) wkText(c, '※処分は、このあと言い渡す（第192条）', 210, 560, 10, '#CBD5E1', { alpha: wkEase((t - 200) / 20) });
+    if (t > 215) wkOnce('btn', () => wkButtons([{ label: '判決を受ける', cls: 'gold', fn: () => wkGo('unlock') }]));
+  } else if (ph === 'unlock') {
+    wkRays(c, 210, 310, 22, 460, t * 0.007, wkEase(t / 40));
+    // 鎖が砕ける
+    if (t < 45) {
+      [[-20, 120], [440, 120], [-20, 520], [440, 520]].forEach(p => wkChain(c, p[0], p[1], 210, 310, 1, t));
+    } else {
+      wkOnce('break', () => {
+        wklScene.flash = 1; wklScene.shake = 26; wkBoom(); wkNoise(1.4, 0.18, 5000, 300);
+        wkBurst(210, 310, 150, '#FDE68A', 12);
+        [523, 659, 784, 1047].forEach((f, i) => wkTone('triangle', f, 0, 1.4, 0.09, 0.15 + i * 0.13));
+      });
+      const k = wkBack((t - 45) / 40);
+      wkSigil(c, 210, 310, 150 * k, t * 0.012, 1);
+      c.save();
+      c.translate(210, 310); c.scale(k, k);
+      c.fillStyle = '#140D28'; c.strokeStyle = wkGold(c, -86, 86); c.lineWidth = 7;
+      c.beginPath(); c.arc(0, 0, 86, 0, 6.2832); c.fill(); c.stroke();
+      wkScale(c, 0, -38, 0.52, Math.sin(W * 0.04) * 0.07, 0, 0);
+      c.restore();
+    }
+    const ta = wkEase((t - 90) / 30);
+    wkText(c, '法 務 院', 210, 485, 44, '#FFF7DC', { alpha: ta, stroke: '#2A1B4A', sw: 8, glow: '#E7B94C' });
+    wkText(c, '解 禁', 210, 532, 24, '#FDE68A', { alpha: wkEase((t - 115) / 30), glow: '#E7B94C' });
+    wkText(c, '裁判の結果を、いつでも確かめられる', 210, 570, 11, '#E2E8F0', { alpha: wkEase((t - 140) / 30) });
+    wkArbiter(c, 210, 120, 0.62, W, wkEase((t - 150) / 30));
+    if (t > 180) wkOnce('btn', () => wkButtons([{ label: '登りを再開する', cls: 'gold', fn: () => { wkSceneStop(); wkFinishTrial(); } }]));
+  }
+}
+
+// ---------- 早送り：いまの場面の動きだけを進める（弁明と判決の選択は飛ばさない） ----------
+wklFf.onclick = (e) => {
+  e.stopPropagation();
+  if (wklScene.kind === 'intro') {
+    const ph = wklScene.ph;
+    if (ph === 'gate') wklScene.t = Math.max(wklScene.t, 191);
+    else wklScene.t = Math.max(wklScene.t, WKL_INTRO_LEN[ph] + 1);
+    return;
+  }
+  if (wkTrial && wkTrial.lines) { wkAdvance(); return; }
+  const skipTo = { bind: 251, evidence: 600, balance: 346, verdict: 216, unlock: 181 }[wklScene.ph];
+  if (skipTo) wklScene.t = Math.max(wklScene.t, skipTo);
+};
+wklCv.addEventListener('pointerdown', (e) => { e.preventDefault(); wkAdvance(); });
+window.addEventListener('keydown', (e) => {
+  if (!wklScene.on) return;
+  if (['Space', 'Enter', 'KeyZ', 'ArrowUp', 'KeyW', 'KeyP', 'Escape'].includes(e.code)) {
+    // 演出中は、ゲーム側の操作を止める
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!e.repeat && e.code !== 'Escape' && e.code !== 'KeyP') wkAdvance();
+  }
+}, true);
+
+// ==========================================
+// 6. ゲームへの組み込み
+// ==========================================
+const wkl18BaseUpdate = update;
+update = function () {
+  if (wklScene.on) return;
+  wkl18BaseUpdate.apply(this, arguments);
+  if (gameState === 'playing' && !paused && !wklUnlocked() && fanEscaped &&
+    currentDifficulty === 'story' && currentStoryArc === 'order' && currentStoryIndex === 0 &&
+    maxAltitude >= WKL_TRIAL_ALTITUDE) {
+    wkStartTrial();
+  }
+};
+
+const wkl18BaseStart = startGame;
+startGame = function (difficulty, storyArc, storyIdx) {
+  const args = Array.from(arguments);
+  // 開廷が終わるまで、秩序篇は第1話から
+  if (difficulty === 'story' && storyArc === 'order' && !wklUnlocked()) args[2] = 0;
+  return wkl18BaseStart.apply(this, args);
+};
+
+// 出口の先のムービーが終わったら、秩序篇の開幕へ
+const wkl18BaseCnEnd = cnEnd;
+cnEnd = function () {
+  const was = CN.on;
+  const r = wkl18BaseCnEnd.apply(this, arguments);
+  if (was && fanEscaped) {
+    wklSetupEndless();
+    if (!wklData.orderIntro) setTimeout(() => { if (gameState !== 'playing' && !CN.on) wkPlayIntro(); }, 60);
+  }
+  return r;
+};
+
+// すでに出口を抜けている人は、次にストーリーモードを開いたときに開幕を見る
+const wkl18BaseOpenStory = openStorySelect;
+openStorySelect = function () {
+  if (fanEscaped && !wklData.orderIntro && gameState !== 'playing') { wkPlayIntro(); return; }
+  wklSetupEndless();
+  return wkl18BaseOpenStory.apply(this, arguments);
+};
+
+const wkl18BaseBack = backToTitle;
+backToTitle = function () {
+  const r = wkl18BaseBack.apply(this, arguments);
+  wklRefreshStoryTag();
+  return r;
+};
+
+// 演出中は霊薬を使わせない
+const wkl18BasePotion = window.useBattlePotion;
+window.useBattlePotion = function () {
+  if (wklScene.on) return;
+  return wkl18BasePotion.apply(this, arguments);
+};
+
+wklSetupEndless();
+wklRefreshOpenBtn();
+
+/* SPLIT19 */
+// ==========================================
+// 設定（ここを書き換えると調整できる）
+// ==========================================
+const WKL19 = {
+  // 授業時間（平日のみ）。開始を含み、終了時刻ちょうどは含まない
+  periods: [
+    ['1時間目', '8:55', '9:40'], ['2時間目', '9:45', '10:30'], ['3時間目', '10:50', '11:35'],
+    ['4時間目', '11:40', '12:25'], ['5時間目', '13:40', '14:25']
+  ],
+  // 祝日・振替休日（内閣府の公表分）。2028年以降は自分で追加する
+  holidays: [
+    '2026-01-01', '2026-01-12', '2026-02-11', '2026-02-23', '2026-03-20', '2026-04-29', '2026-05-03', '2026-05-04', '2026-05-05',
+    '2026-05-06', '2026-07-20', '2026-08-11', '2026-09-21', '2026-09-22', '2026-09-23', '2026-10-12', '2026-11-03', '2026-11-23',
+    '2027-01-01', '2027-01-11', '2027-02-11', '2027-02-23', '2027-03-21', '2027-03-22', '2027-04-29', '2027-05-03', '2027-05-04',
+    '2027-05-05', '2027-07-19', '2027-08-11', '2027-09-20', '2027-09-23', '2027-10-11', '2027-11-03', '2027-11-23'
+  ],
+  // 冬休みなど学校がない期間。例: ['2026-12-26', '2027-01-06']
+  noSchool: [],
+  stopMinutes: 30,        // プレイ停止: 1回目30分、2回目60分…
+  stopMax: 180,           // 回数による停止の上限（分）。授業中なら、少なくともその時間の終わりまで
+  stopPlea: 15,           // 授業中の件で弁明すると、停止が延びる（分）
+  coinRate: { '軽度違反': 0.10, '重大違反': 0.30, '特別重大違反': 0.50 },  // コイン没収の割合
+  coinPlea: 0.10,         // 弁明1回ごとに没収の割合を上乗せ
+  coinMax: 0.90
+};
+
+// もっと判定されやすく（split17 の基準を上書き）
+WKL_CFG.massPerPlay = 3;
+WKL_CFG.massWindowCount = 6;
+WKL_CFG.crisisCount = 15;
+WKL_CFG.potionCount = 9999;   // 以前の「調査だけ」の記録は、下の薬物乱用の判定に置き換える
+
+if (!wklData.amendAt) { wklData.amendAt = Date.now(); wklSave(); }
+if (!Array.isArray(wklData.trials)) wklData.trials = [];
+if (!wklData.susp) wklData.susp = { until: 0, count: 0 };
+if (!wklData.potionLog) wklData.potionLog = [];
+if (!wklData.timeSeen) wklData.timeSeen = [];
+
+// ---------- 改正法（法典の本の末尾に追加。元の条文は消さない：第155・159条） ----------
+const WKL_AMEND = {
+  190: ['弁明の加重', '裁判における弁明は、反省を欠くものとみなし、その罪の判定を一段重くする。本条は第128条の特則とする。'],
+  191: ['守護者の公判', '法務院の解禁後は、ボスとの対決の前に裁判を開く。'],
+  192: ['処分', '違反の重さに応じて、コインの没収、ポーションの全没収又はプレイ停止を命じる。本条は第14条2項、第28条及び第141条2項の特則とする。本改正より前の行為には適用しない（第31条）。'],
+  193: ['授業時間とプレイ停止', '平日の次の時間を授業時間とし、その間の操作をした者にはプレイ停止を命じる。\n' + WKL19.periods.map(p => p[0] + '　' + p[1] + '～' + p[2]).join('\n')],
+  194: ['薬物乱用の禁止', '一回の挑戦又は10分間にポーションを2本以上使用する行為は、薬物乱用とする。3本以上は重大違反、24時間に5本以上は特別重大違反とする。'],
+  195: ['鳥類及び一斉討伐', '鳥を討伐する行為、及び道具又は霊薬で3体以上の生物を一度に討伐する行為は、環境侵害とする。'],
+  196: ['法務院の閲覧', '法務院では裁判の結果を公開する。法典の閲覧は、法典を所持する者に限る。']
+};
+const wkl19BaseArticle = wklArticle;
+wklArticle = function (no) {
+  const a = WKL_AMEND[no];
+  return a ? '第' + no + '条（' + a[0] + '）\n' + a[1] : wkl19BaseArticle(no);
+};
+const wkl19BaseBook = wklOpenBook;
+wklOpenBook = function () {
+  wkl19BaseBook();
+  if (wklBook.querySelector('#wkl-part-amend')) return;
+  const page = wklBook.querySelector('.wkl-book-page');
+  const add = (text, cls, id) => {
+    const el = document.createElement('p');
+    el.textContent = text;
+    if (cls) el.className = cls;
+    if (id) el.id = id;
+    page.appendChild(el);
+  };
+  add('改正附則（秩序領域の公判に関する特別法）', 'wkl-book-part', 'wkl-part-amend');
+  Object.keys(WKL_AMEND).forEach(n => { add('第' + n + '条（' + WKL_AMEND[n][0] + '）', 'wkl-book-art'); add(WKL_AMEND[n][1]); });
+  const o = document.createElement('option');
+  o.value = 'wkl-part-amend';
+  o.textContent = '改正附則';
+  wklBook.querySelector('.wkl-book-toc').appendChild(o);
+};
+
+// ==========================================
+// 授業時間の自動判定
+// ==========================================
+function wklDayKey(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+function wklPeriodNow(now) {
+  const d = now || new Date();
+  const day = d.getDay(), key = wklDayKey(d);
+  if (day === 0 || day === 6 || WKL19.holidays.includes(key)) return null;
+  if (WKL19.noSchool.some(r => key >= r[0] && key <= r[1])) return null;
+  const min = d.getHours() * 60 + d.getMinutes();
+  const toMin = s => { const a = s.split(':'); return Number(a[0]) * 60 + Number(a[1]); };
+  const p = WKL19.periods.find(x => min >= toMin(x[1]) && min < toMin(x[2]));
+  if (!p) return null;
+  const end = new Date(d);
+  end.setHours(0, toMin(p[2]), 0, 0);
+  return { name: p[0], from: p[1], to: p[2], end: end.getTime(), key: key + ' ' + p[0] };
+}
+
+wklTimeMode = function () { return wklPeriodNow() ? 'class' : 'free'; };
+
+// ---------- プレイ停止 ----------
+function wklStopLeft() { return Math.max(0, (wklData.susp.until || 0) - Date.now()); }
+function wklOrderStop(atLeast) {
+  wklData.susp.count++;
+  const min = Math.min(WKL19.stopMax, WKL19.stopMinutes * wklData.susp.count);
+  wklData.susp.until = Math.max(wklData.susp.until || 0, Date.now() + min * 60000, atLeast || 0);
+  wklSave();
+}
+
+// 操作したときに判定する。同じ日の同じ時間は1件
+wklCheckTime = function () {
+  if (wklScene.on) return;
+  const p = wklPeriodNow();
+  if (!p || wklData.timeSeen.includes(p.key)) return;
+  wklData.timeSeen.push(p.key);
+  if (wklData.timeSeen.length > 200) wklData.timeSeen.shift();
+  if (!wklPlay) wklPlay = wklNewPlay();
+  const again = wklData.cases.some(c => c.cat === 'time' && !c.cancelled);
+  const c = wklAddCase({
+    kind: 'violation', cat: 'time', title: '授業時間中のプレイ（' + p.name + '）', laws: '第193・74・146条',
+    court: '時間規律裁判', verdict: again ? '特別重大違反' : '重大違反', sanction: 0
+  });
+  c.sanction = wklSanction('time', again);
+  wklPlay.crime.add(c.id);
+  if (wklUnlocked()) {
+    // 停止はその場で決まる（裁判の途中で閉じても逃げられない）
+    wklOrderStop(p.end);
+    c.stopped = true;
+    wklSave();
+    setTimeout(() => wkStartTrial('class'), 0);
+  }
+  wklSave();
+};
+
+// ガチャ・醸造も「プレイ」とみなす
+const wkl19BaseGacha = gachaOpen;
+gachaOpen = function () { if (wklStopLeft()) return; wklCheckTime(); return wkl19BaseGacha.apply(this, arguments); };
+const wkl19BaseBrew = brewCombine;
+brewCombine = function () { if (wklStopLeft()) return; wklCheckTime(); return wkl19BaseBrew.apply(this, arguments); };
+if (typeof window.openTreasureChestGacha === 'function') {
+  const wkl19BaseTreasure = window.openTreasureChestGacha;
+  window.openTreasureChestGacha = function () { if (wklStopLeft()) return; wklCheckTime(); return wkl19BaseTreasure.apply(this, arguments); };
+}
+
+// ==========================================
+// 薬物乱用・鳥・一斉討伐
+// ==========================================
+function wklUpsert(slot, o) {
+  if (!wklPlay) wklPlay = wklNewPlay();
+  let c = wklPlay.flags[slot] && wklCase(wklPlay.flags[slot]);
+  if (!c || c.judged || c.cancelled) {
+    c = wklAddCase(Object.assign({ kind: 'violation', sanction: 1, count: 0 }, o));
+    wklPlay.flags[slot] = c.id;
+    wklPlay.crime.add(c.id);
+    wklToast('違反：' + o.title, 'bad');
+  }
+  return c;
+}
+
+const wkl19BasePotion = window.useBattlePotion;
+window.useBattlePotion = function () {
+  if (wklScene.on) return;
+  const before = brewSave.potions.length;
+  const r = wkl19BasePotion.apply(this, arguments);
+  if (brewSave.potions.length >= before) return r;
+  const now = Date.now();
+  wklData.potionLog = wklData.potionLog.filter(t => now - t < 86400000);
+  wklData.potionLog.push(now);
+  if (!wklPlay) wklPlay = wklNewPlay();
+  wklPlay.flags.potions = (wklPlay.flags.potions || 0) + 1;
+  const in10 = wklData.potionLog.filter(t => now - t < 600000).length;
+  const day = wklData.potionLog.length;
+  let verdict = null;
+  if (day >= 5) verdict = '特別重大違反';
+  else if (wklPlay.flags.potions >= 3 || in10 >= 3) verdict = '重大違反';
+  else if (wklPlay.flags.potions >= 2 || in10 >= 2) verdict = '軽度違反';
+  if (verdict) {
+    const c = wklUpsert('drug', { cat: 'drug', title: '薬物乱用（ポーション過剰使用）', laws: '第194・175条', court: '総合秩序裁判', verdict: verdict });
+    c.count = Math.max(c.count + 1, Math.min(in10, 2));
+    if (wkRank(verdict) > wkRank(c.verdict)) c.verdict = verdict;
+    c.sanction = Math.max(c.sanction, wkRank(c.verdict) - 1);
+  }
+  wklSave();
+  return r;
+};
+
+function wklBirdKill(n) {
+  if (gameState !== 'playing' || worldMute || n <= 0) return;
+  const c = wklUpsert('bird', { cat: 'env', title: '鳥の殺害（環境侵害）', laws: '第195・36・49条', court: '環境裁判', verdict: '軽度違反' });
+  c.count += n;
+  if (c.count >= WKL_CFG.massPerPlay) c.verdict = '重大違反';
+  wklSave();
+}
+
+const wkl19BaseSweep = wkLawSweep;
+wkLawSweep = function (withNewEnemies) {
+  const top = cameraY - 30, bot = cameraY + canvas.height + 30;
+  const seen = o => o.y > top && o.y < bot;
+  const nb = birds.filter(seen).length;
+  const total = bats.filter(seen).length + nb + (withNewEnemies ? newEnemies.filter(e => e.k === 'boar' || e.k === 'bat').length : 0);
+  wkl19BaseSweep(withNewEnemies);
+  wklBirdKill(nb);
+  if (gameState === 'playing' && !worldMute && total >= 3) {
+    const c = wklUpsert('sweep', { cat: 'env', title: '一斉討伐（無差別な環境侵害）', laws: '第195・48条', court: '環境裁判', verdict: '重大違反' });
+    c.count += total;
+    wklSave();
+  }
+};
+const wkl19BaseKangen = kangenKill;
+kangenKill = function (t) {
+  if (!t.dead && t.k === 'bird' && birds.includes(t.o)) wklBirdKill(1);
+  wkl19BaseKangen(t);
+};
+
+// ==========================================
+// 裁判（第1回公判 ／ ボス戦の前 ／ 授業中の緊急公判）
+// ==========================================
+WKL_APPEALS.time = [
+  { id: 'unknown', label: '授業中と知らなかった', laws: '第81条' },
+  { id: 'permit', label: '先生の許可があった', laws: '第79条' },
+  { id: 'urgent', label: '緊急対応だった', laws: '第80条' }
+];
+WKL_APPEALS.env = [{ id: 'reason', label: '身を守るためだった', laws: '第38条' }, { id: 'wrong', label: '記録の誤りだ', laws: '第138条' }];
+WKL_APPEALS.drug = [{ id: 'need', label: '勝つために必要だった', laws: '第174条' }, { id: 'less', label: '使いすぎではない', laws: '第175条' }];
+
+const WKL_STEPS = ['注意', '軽度違反', '重大違反', '特別重大違反'];
+
+wkCollect = function () {
+  const live = wklData.cases.filter(c => !c.cancelled && !c.judged);
+  const group = (kind) => {
+    const map = new Map();
+    live.filter(c => c.kind === kind).forEach(c => {
+      if (!map.has(c.title)) map.set(c.title, { title: c.title, cat: c.cat, laws: c.laws, grade: c.grade || 0, verdict: c.verdict, ids: [], n: 0 });
+      const g = map.get(c.title);
+      g.ids.push(c.id);
+      g.n += c.count || 1;
+      if (wkRank(c.verdict) > wkRank(g.verdict)) { g.verdict = c.verdict; g.laws = c.laws; }
+    });
+    return Array.from(map.values());
+  };
+  return {
+    crimes: group('violation').sort((a, b) => (b.cat === 'time') - (a.cat === 'time') || wkRank(b.verdict) - wkRank(a.verdict)),
+    merits: group('merit').sort((a, b) => b.grade - a.grade),
+    inquiries: live.filter(c => c.kind === 'inquiry' && c.cat === 'money').length
+  };
+};
+
+wkStartTrial = function (kind) {
+  kind = kind || 'first';
+  if (wklScene.on || CN.on) return;
+  if (kind === 'first' ? wklUnlocked() : !wklUnlocked()) return;
+  const shot = document.createElement('canvas');
+  shot.width = canvas.width; shot.height = canvas.height;
+  shot.getContext('2d').drawImage(canvas, 0, 0);
+  wkTrial = {
+    kind: kind, shot: shot, data: wkCollect(), lines: null, li: 0, lt: 0, plead: 0, pleas: 0, timePleas: 0,
+    answers: [], result: null, penalty: null, penaltyShown: false,
+    boss: activeBoss ? activeBoss.name : '', place: gameState === 'playing' ? wklStageName() : 'メニュー'
+  };
+  wkSceneStart('trial', 'bind');
+};
+
+wkToCourt = function () {
+  wkGo('court');
+  const k = wkTrial.kind;
+  const empty = !wkTrial.data.crimes.length && !wkTrial.data.merits.length;
+  let lines;
+  if (k === 'first') {
+    lines = [
+      'ここは WALL KICK 最高裁判所。\n私は秩序管理機構の裁定官。（第130条）',
+      '君の登ってきた道は、歴史記録院に残っている。\n裁くのは、記録に残る行いだけだ。（第127条）',
+      'この領域では、弁明は反省なき証とみなす。\n言い逃れをするほど、罪は重くなる。（第190条）',
+      wklHasCodex() ? '……ほう。法典を持っているのか。\nならば条文を確かめながら聞くがいい。' : '法典を持たぬ者にも、法は等しく適用される。'
+    ];
+  } else if (k === 'boss') {
+    lines = ['待て。「' + wkTrial.boss + '」と刃を交える前に、\nここで開廷する。（第191条）',
+      empty ? '前の公判から、裁くべき記録はない。' : '前の公判のあとに積み重ねた行いを量る。\n弁明すれば、罪は重くなる。（第190条）'];
+  } else {
+    lines = ['授業の時間に、君の操作を確認した。\n緊急の公判を開く。（第193条）', 'プレイ停止は、すでに命じられた。\n弁明すれば、停止はさらに延びる。（第190条）'];
+  }
+  wkSay(lines, () => { if (empty && k !== 'first') wkToVerdict(); else wkGo('evidence'); });
+};
+
+// 弁明は、罪を一段重くする
+wkAskPlead = function () {
+  const g = wkTrial.data.crimes[wkTrial.plead];
+  if (!g) { wkToBalance(); return; }
+  wklFf.style.display = 'none';
+  const apply = (a) => {
+    let msg = '認めるのだな。偽らぬ姿勢は、記録に値する。\n判定は変えない。';
+    if (a) {
+      const before = g.verdict;
+      const i = Math.max(0, WKL_STEPS.indexOf(before));
+      const after = WKL_STEPS[Math.min(WKL_STEPS.length - 1, i + 1)];
+      g.ids.forEach(id => {
+        const c = wklCase(id);
+        c.revisions.push({ at: Date.now(), note: '弁明「' + a.label + '」により加重（第190条）', before: c.verdict });
+        c.verdict = after;
+        c.sanction = Math.min(5, (c.sanction || 1) + 1);
+        c.appealed = true;
+      });
+      g.verdict = after;
+      wkTrial.pleas++;
+      if (g.cat === 'time') wkTrial.timePleas++;
+      msg = before === after
+        ? '言い逃れか。判定はすでに最も重い。\nならば処分を重くする。（第190条）'
+        : '言い逃れか。弁明は反省なき証。\n「' + before + '」を「' + after + '」に改める。（第190条）';
+      wklScene.shake = 20; wklScene.flash = 0.35; wkBoom(); wkBurst(210, 320, 50, '#F43F5E', 8);
+      wkTone('sawtooth', 220, 55, 0.8, 0.16);
+    } else {
+      wklScene.shake = 4; wkBell(262, 0.1);
+    }
+    wkTrial.answers.push({ title: g.title, plea: a ? a.label : '認める' });
+    g.plea = a ? a.label : '認める';
+    wklSave();
+    wklUi.innerHTML = '';
+    wkSay([msg], () => { wkTrial.plead++; wkAskPlead(); });
+  };
+  const list = [{ label: '事実と認める', cls: 'gold', fn: () => apply(null) }];
+  (WKL_APPEALS[g.cat] || []).forEach(a => list.push({ label: '弁明：' + a.label, fn: () => apply(a) }));
+  wkButtons(list, '弁明すると罪が重くなる（' + (wkTrial.plead + 1) + ' / ' + wkTrial.data.crimes.length + '）');
+};
+
+wkJudge = function () {
+  const crimes = wkTrial.data.crimes, merits = wkTrial.data.merits;
+  let worst = '違反なし', sanction = 0;
+  crimes.forEach(g => {
+    if (wkRank(g.verdict) > wkRank(worst)) worst = g.verdict;
+    g.ids.forEach(id => { const c = wklCase(id); if (c) sanction = Math.max(sanction, c.sanction || 1); });
+  });
+  let title, sub, col;
+  if (merits.length && crimes.length) { title = '功徳及び違反の\n併存認定'; sub = '最も重い違反：' + worst; col = '#B45309'; }
+  else if (merits.length) { title = '功徳認定'; sub = '認定すべき違反なし'; col = '#B45309'; }
+  else if (crimes.length) { title = worst; sub = wkTrial.pleas ? '弁明による加重 ' + wkTrial.pleas + '回' : '認定すべき功徳なし'; col = '#B91C1C'; }
+  else { title = '違反なし'; sub = '記録に、罪は認められない'; col = '#047857'; }
+  return { title: title, sub: sub, col: col, worst: worst, crimes: crimes.length, merits: merits.length, sanction: sanction };
+};
+wkJudge0 = function () { return { title: '違反なし', sub: '', worst: '違反なし', crimes: 0, merits: 0, sanction: 0 }; };
+
+// 判決と同時に処分を確定する（画面を閉じても取り消されない）
+function wkCommit() {
+  const r = wkTrial.result;
+  const fresh = g => g.ids.map(wklCase).filter(c => c && c.at >= wklData.amendAt);   // 改正前の行為には処分しない
+  const targets = wkTrial.data.crimes.filter(g => fresh(g).length);
+  let worst = '違反なし';
+  targets.forEach(g => { if (wkRank(g.verdict) > wkRank(worst)) worst = g.verdict; });
+  const pen = { coins: 0, rate: 0, potions: 0, stopUntil: 0 };
+
+  let rate = WKL19.coinRate[worst] || 0;
+  if (rate) rate = Math.min(WKL19.coinMax, rate + WKL19.coinPlea * wkTrial.pleas);
+  if (rate) {
+    pen.rate = rate;
+    pen.coins = Math.floor(totalCoins * rate);
+    totalCoins -= pen.coins;
+    saveCoinAndSkinData();
+    wklWallet.coin = totalCoins;
+  }
+  if (targets.some(g => g.cat === 'drug') || wkRank(worst) >= wkRank('重大違反')) {
+    pen.potions = brewSave.potions.length;
+    if (pen.potions) {
+      brewSave.potions.splice(0, brewSave.potions.length);
+      brewSave.equippedUid = null;
+      saveBrew();
+    }
+    activePotionBuff = null;
+  }
+  // プレイ停止は、授業中の違反だけ
+  const timeCases = [].concat(...targets.filter(g => g.cat === 'time').map(fresh));
+  if (timeCases.length) {
+    if (timeCases.some(c => !c.stopped)) {
+      const p = wklPeriodNow();
+      wklOrderStop(p ? p.end : 0);
+      timeCases.forEach(c => { c.stopped = true; });
+    }
+    if (wkTrial.timePleas) wklData.susp.until = Math.max(wklData.susp.until, Date.now()) + WKL19.stopPlea * 60000 * wkTrial.timePleas;
+    pen.stopUntil = wklData.susp.until;
+  }
+
+  const rec = {
+    id: 'WK-T' + String(wklData.trials.length + 1).padStart(4, '0'), at: Date.now(), kind: wkTrial.kind,
+    place: wkTrial.place, boss: wkTrial.kind === 'boss' ? wkTrial.boss : '',
+    verdict: r.title.replace('\n', ''), sub: r.sub, sanction: r.sanction,
+    charges: wkTrial.data.crimes.map(g => ({ title: g.title, verdict: g.verdict, plea: g.plea || '認める', n: g.n })),
+    merits: wkTrial.data.merits.map(g => ({ title: g.title, grade: g.grade, n: g.n })),
+    penalty: pen
+  };
+  wklData.trials.push(rec);
+  if (wklData.trials.length > 200) wklData.trials.shift();
+  // 裁いた記録は二重に裁かない。このあとの行いは新しい記録にする
+  wkTrial.data.crimes.concat(wkTrial.data.merits).forEach(g => g.ids.forEach(id => { const c = wklCase(id); if (c) c.judged = rec.id; }));
+  if (wklPlay) {
+    wklPlay.env = {};
+    ['ghost', 'pass', 'drug', 'bird', 'sweep'].forEach(k => { delete wklPlay.flags[k]; });
+  }
+  wklSave();
+  wkTrial.penalty = pen;
+}
+
+wkToVerdict = function () {
+  wkTrial.result = wkJudge();
+  wkCommit();
+  wkGo('verdict');
+};
+
+const wkl19BaseGo = wkGo;
+wkGo = function (ph) {
+  if (ph === 'unlock' && wkTrial && !wkTrial.penaltyShown) {
+    const p = wkTrial.penalty;
+    if (wkTrial.kind !== 'first' || (p && (p.coins || p.potions || p.stopUntil))) ph = 'penalty';
+  }
+  wkl19BaseGo(ph);
+};
+
+const wkl19BaseFinish = wkFinishTrial;
+wkFinishTrial = function () {
+  if (!wkTrial) return;
+  if (!wkTrial.result) { wkTrial.result = wkJudge(); wkCommit(); }
+  if (wkTrial.kind === 'first') {
+    wkl19BaseFinish();
+  } else {
+    wkTrial = null;
+    if (gameState === 'playing') {
+      if (paused) resumeGame();
+      jstate.postInv = Math.max(jstate.postInv, 180);
+    }
+  }
+  wklCheckStop();
+};
+
+// ---------- 処分の言渡し ----------
+function wkDrawPenalty(c, t) {
+  const W = wklScene.all, p = wkTrial.penalty || { coins: 0, potions: 0, stopUntil: 0, rate: 0 };
+  const any = p.coins || p.potions || p.stopUntil;
+  wkCourtBg(c, W, 1);
+  c.fillStyle = 'rgba(40,0,10,' + (any ? 0.45 * wkEase(t / 30) : 0) + ')';
+  c.fillRect(-20, -20, 460, 760);
+  wkArbiter(c, 210, 128, 0.78, W, 1);
+  wkText(c, any ? '処 分 言 渡 し' : '処 分 な し', 210, 232, 28, any ? '#FECACA' : '#A7F3D0', { glow: any ? '#F43F5E' : '#10B981' });
+  const rows = [];
+  if (p.coins) rows.push('coin');
+  if (p.potions) rows.push('potion');
+  if (p.stopUntil) rows.push('stop');
+  rows.forEach((kind, i) => {
+    const start = 30 + i * 48, k = wk01((t - start) / 22);
+    if (k <= 0) return;
+    const y = 296 + i * 84;
+    wkOnce('p' + kind, () => { wklScene.shake = 14; wkBoom(); if (kind === 'potion') wkNoise(0.5, 0.2, 7000, 2500); else wkTone('square', 180, 60, 0.3, 0.14); });
+    c.save();
+    c.translate((1 - wkBack(k)) * -360, 0);
+    c.fillStyle = 'rgba(20,6,16,0.94)'; c.fillRect(34, y, 352, 70);
+    c.strokeStyle = '#F43F5E'; c.lineWidth = 2; c.strokeRect(34, y, 352, 70);
+    if (kind === 'coin') {
+      c.fillStyle = '#FACC15'; c.strokeStyle = '#78350F';
+      c.beginPath(); c.arc(76, y + 35, 19, 0, 6.2832); c.fill(); c.stroke();
+      wkText(c, '両', 76, y + 36, 17, '#78350F');
+      wkText(c, 'コイン没収（' + Math.round(p.rate * 100) + '%）', 240, y + 22, 15, '#FFF7ED');
+      wkText(c, '－' + Math.round(p.coins * wkEase((t - start - 10) / 50)) + ' 枚', 240, y + 49, 23, '#FDA4AF', { font: WK_ROUND });
+      if (t > start + 10 && t < start + 70 && Math.random() < 0.6) wkBurst(76, y + 35, 2, '#FACC15', 3, { vy: -7, g: 0.05 });
+    } else if (kind === 'potion') {
+      const broken = t > start + 40;
+      [58, 78, 98].forEach((bx, j) => {
+        if (broken) {
+          // 割れて底だけ残った瓶と、こぼれた液体
+          const liquid = ['#F43F5E', '#38BDF8', '#A78BFA'][j];
+          c.fillStyle = liquid; c.globalAlpha = 0.55;
+          c.beginPath(); c.ellipse(bx, y + 57, 13, 3.5, 0, 0, 6.2832); c.fill();
+          c.globalAlpha = 1;
+          c.beginPath(); c.arc(bx, y + 43, 11, 0.15, Math.PI - 0.15);
+          c.lineTo(bx - 7, y + 38); c.lineTo(bx - 3, y + 47); c.lineTo(bx + 2, y + 36); c.lineTo(bx + 6, y + 46); c.closePath(); c.fill();
+          c.strokeStyle = '#E0F2FE'; c.lineWidth = 1.5; c.stroke();
+        } else {
+          c.fillStyle = ['#F43F5E', '#38BDF8', '#A78BFA'][j];
+          c.fillRect(bx - 4, y + 18, 8, 12);
+          c.beginPath(); c.arc(bx, y + 42, 11, 0, 6.2832); c.fill();
+        }
+      });
+      if (broken) wkOnce('shatter', () => { [58, 78, 98].forEach(bx => wkBurst(bx, y + 40, 22, '#BAE6FD', 6)); wkNoise(0.4, 0.22, 8000, 3000); });
+      wkText(c, 'ポーション全没収', 250, y + 22, 15, '#FFF7ED');
+      wkText(c, p.potions + ' 本すべて', 250, y + 49, 21, '#FDA4AF', { font: WK_ROUND });
+    } else {
+      // 錠前
+      c.strokeStyle = '#E7B94C'; c.lineWidth = 6;
+      c.beginPath(); c.arc(76, y + 30, 13, Math.PI, 0); c.lineTo(89, y + 40); c.moveTo(63, y + 30); c.lineTo(63, y + 40); c.stroke();
+      c.fillStyle = '#E7B94C'; c.fillRect(55, y + 36, 42, 26);
+      c.fillStyle = '#140D28'; c.fillRect(73, y + 43, 6, 12);
+      const u = new Date(p.stopUntil);
+      wkText(c, 'プレイ停止（授業中の違反）', 245, y + 22, 15, '#FFF7ED');
+      wkText(c, u.getHours() + ':' + String(u.getMinutes()).padStart(2, '0') + ' まで', 245, y + 49, 23, '#FDA4AF', { font: WK_ROUND });
+    }
+    c.restore();
+  });
+  if (!any) wkText(c, '今回は、没収も停止もない。', 210, 340, 16, '#E2E8F0', { alpha: wkEase((t - 20) / 20) });
+  if (p.stopUntil) {
+    const k = wkOut((t - 100) / 30);
+    wkChain(c, -20, 96, 440, 270, k, t * 0.2);
+    wkChain(c, 440, 96, -20, 270, k, t * 0.2);
+  }
+  const ready = any ? 60 + rows.length * 48 : 45;
+  if (t > ready) wkOnce('btn', () => wkButtons([{
+    label: wkTrial.kind === 'first' ? '処分を受け入れる' : (p.stopUntil ? '停止に服する' : (wkTrial.kind === 'boss' ? '戦いに挑む' : '閉じる')),
+    cls: 'gold',
+    fn: () => {
+      wkTrial.penaltyShown = true;
+      if (wkTrial.kind === 'first') wkGo('unlock');
+      else { wkSceneStop(); wkFinishTrial(); }
+    }
+  }]));
+}
+
+const wkl19BaseDrawTrial = wkDrawTrial;
+wkDrawTrial = function (c, t) {
+  // ボス戦の前と緊急公判は、動きを速くする
+  if (wkTrial.kind !== 'first' && ['bind', 'balance', 'verdict'].includes(wklScene.ph)) wklScene.t += 0.8;
+  if (wklScene.ph === 'penalty') { wklFf.style.display = 'none'; wkDrawPenalty(c, t); return; }
+  wkl19BaseDrawTrial(c, wklScene.t);
+};
+
+// ==========================================
+// プレイ停止の画面
+// ==========================================
+const wklLock = document.createElement('div');
+wklLock.id = 'wkl-lock';
+wklLock.className = 'hidden';
+wklLock.innerHTML =
+  '<div class="wkl-lock-chain"></div><div class="wkl-lock-chain b"></div>' +
+  '<div class="wkl-lock-box"><div class="wkl-lock-icon"></div>' +
+  '<div class="wkl-lock-title">プレイ停止中</div>' +
+  '<div class="wkl-lock-sub">授業時間中のプレイ（第193条）</div>' +
+  '<div class="wkl-lock-time"></div><div class="wkl-lock-end"></div>' +
+  '<button class="wkl-gold-btn">裁判の結果を見る</button></div>';
+document.getElementById('game-wrapper').appendChild(wklLock);
+wklLock.querySelector('button').onclick = () => { wklLock.classList.add('hidden'); wklOpen(); };
+
+function wklCheckStop() {
+  const left = wklStopLeft();
+  if (!left || wklScene.on || !wklScreen.classList.contains('hidden')) { wklLock.classList.add('hidden'); return; }
+  if (gameState === 'playing') { quitGame(); backToTitle(); }
+  const sec = Math.ceil(left / 1000);
+  const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
+  wklLock.querySelector('.wkl-lock-time').textContent = (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  const u = new Date(wklData.susp.until);
+  wklLock.querySelector('.wkl-lock-end').textContent = u.getHours() + ':' + String(u.getMinutes()).padStart(2, '0') + ' に解除';
+  wklLock.classList.remove('hidden');
+}
+setInterval(wklCheckStop, 500);
+
+// ==========================================
+// 法務院：裁判の結果だけを見る
+// ==========================================
+wklRender = function () {
+  wklScreen.querySelector('.wkl-tabs').innerHTML = '';
+  wklScreen.querySelector('.wkl-h2').textContent = '裁判の記録';
+  const body = wklScreen.querySelector('.wkl-body');
+  body.innerHTML = '';
+  body.scrollTop = 0;
+  const list = wklData.trials.slice().reverse();
+  // split18 で開いた第1回公判（詳しい内訳は残っていない）
+  if (wklData.trial && !wklData.trials.some(r => r.kind === 'first')) {
+    list.push({ id: 'WK-T0000', at: wklData.trial.at, kind: 'first', place: '秩序篇 第1話', verdict: wklData.trial.verdict || '判決', sub: '', charges: [], merits: [], penalty: {} });
+  }
+  if (!list.length) { wklEl(body, 'div', 'wkl-card', '裁判の記録はまだありません。'); return; }
+  const kinds = { first: '第1回公判', boss: '守護者の公判', class: '緊急公判' };
+  list.forEach((r, i) => {
+    const card = wklEl(body, 'details', 'wkl-card wkl-trial');
+    if (i === 0) card.open = true;
+    const head = wklEl(card, 'summary', '');
+    wklEl(head, 'div', 'wkl-s', r.id + ' ／ ' + kinds[r.kind] + (r.boss ? '（' + r.boss + '）' : '') + ' ／ ' + wklDate(r.at));
+    wklEl(head, 'div', 'wkl-t', '判決：' + r.verdict);
+    wklEl(card, 'div', 'wkl-s', '場所：' + r.place + (r.sub ? ' ／ ' + r.sub : ''));
+    (r.charges || []).forEach(g => {
+      wklEl(card, 'div', 'wkl-bad', '罪状　' + g.title + (g.n > 1 ? ' ×' + g.n : '') + '：' + g.verdict);
+      wklEl(card, 'div', 'wkl-s', g.plea === '認める' ? '事実と認めた' : '弁明「' + g.plea + '」→ 加重');
+    });
+    (r.merits || []).forEach(g => wklEl(card, 'div', 'wkl-good', '功徳　' + g.title + (g.n > 1 ? ' ×' + g.n : '') + '：' + WKL_MERIT[g.grade]));
+    const p = r.penalty || {}, out = [];
+    if (p.coins) out.push('コイン没収 ' + p.coins + '枚');
+    if (p.potions) out.push('ポーション全没収 ' + p.potions + '本');
+    if (p.stopUntil) out.push('プレイ停止 ' + wklDate(p.stopUntil) + ' まで');
+    wklEl(card, 'div', 'wkl-rev', '処分：' + (out.join(' ／ ') || 'なし'));
+  });
+};
+
+// ==========================================
+// 秩序篇を ENDLESS篇と同じ規模にする
+// ==========================================
+const WKL_RITSU = (function () {
+  const base = [
+    ['第一律・均衡の回廊', '均衡'], ['第二律・白銀の時計塔', '時計'], ['第三律・幾何学の庭園', '幾何'], ['第四律・裁定の天秤宮', '天秤'],
+    ['第五律・鏡面反射の回廊', '鏡面'], ['第六律・封印の書庫', '書庫'], ['第七律・星辰の羅針盤', '星辰'], ['第八律・調律の聖堂', '聖堂'],
+    ['第九律・純白の虚無', '虚無'], ['第十律・因果の鎖', '因果'], ['第十一律・神域の階梯', '階梯'], ['第十二律・絶対秩序の玉座', '玉座']
+  ];
+  const regions = ['秩序領域・外縁', '秩序領域・刻限', '秩序領域・理法', '秩序領域・第一関門', '秩序領域・反転', '秩序領域・記録',
+    '秩序領域・軌道', '秩序領域・第二関門', '秩序領域・深層', '秩序領域・深層', '秩序領域・最上層', '秩序領域・最終決戦'];
+  return base.map((b, i) => ({ name: b[0], word: b[1], region: regions[i] }));
+})();
+
+const WKL_ORDER_TRIVIA = [
+  '法に書かれていない行いは、原則として自由である。（第3条）', '原因の分からない異常の責任を、誰かに負わせてはならない。（第4条）',
+  '壁蹴りは、この世界の基本の移動方法として認められている。（第86条）', '功徳は罪を消さず、罪は功徳を消さない。（第66・67条）',
+  '歴史の記録は、改めても元の記録を消さない。（第153条）', 'イノシシを討たずに通り過ぎることは、環境への配慮である。（第162条）',
+  'この領域では、弁明は罪を重くする。（第190条）', '授業の時間には、壁を蹴ってはならない。（第193条）'
+];
+
+// ENDLESS篇の話数とボス数に合わせて作る
+const WKL_ORDER_NEW_BOSSES = [];
+const WKL_ORDER_LIST = (function () {
+  const arcs = ['japan', 'world', 'space', 'fantasy'];
+  const total = arcs.reduce((n, a) => n + (STORY_DATA[a] || []).length, 0);
+  const bossTotal = arcs.reduce((n, a) => n + (STORY_DATA[a] || []).filter(s => s.boss).length, 0);
+  const named = { 3: '天秤の裁定者・リブラ', 7: '調律神官・メタトロン', 11: '絶対秩序神・オルド' };
+  const roles = ['書記官', '審問官', '執行官', '守護像', '断罪者'];
+  const out = [];
+  const starts = [];
+  for (let r = 0; r < 12; r++) {
+    // 端数は後ろの律に寄せる
+    const share = (sum) => Math.floor(sum / 12) + (r >= 12 - (sum % 12) ? 1 : 0);
+    const n = share(total), nb = Math.max(1, share(bossTotal));
+    starts.push(out.length);
+    const at = new Map();
+    for (let j = 1; j <= nb; j++) at.set(Math.round(j * n / nb) - 1, j - 1);
+    for (let k = 0; k < n; k++) {
+      let boss = null;
+      if (at.has(k)) {
+        const j = at.get(k);
+        if (j === nb - 1 && named[r]) boss = named[r];
+        else {
+          boss = WKL_RITSU[r].word + 'の' + roles[j % roles.length] + (j >= roles.length ? (j + 1) : '');
+          WKL_ORDER_NEW_BOSSES.push({ name: boss, ritsu: r, j: j });
+        }
+      }
+      const i = out.length;
+      const goal = i === total - 1 ? 370 : Math.round((150 + 200 * i / total + (k % 5) * 4) / 5) * 5;
+      out.push({
+        name: WKL_RITSU[r].name + '（第' + (k + 1) + '層）', region: WKL_RITSU[r].region, goal: goal, boss: boss,
+        trivia: WKL_ORDER_TRIVIA[i % WKL_ORDER_TRIVIA.length], lines: [], ritsu: r
+      });
+    }
+  }
+  out.starts = starts;
+  return out;
+})();
+
+function wklHsl(h, s, l) {
+  const f = n => {
+    const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0');
+  };
+  return '#' + f(0) + f(8) + f(4);
+}
+
+// 新しいボスの色と技。強さは宇宙編の後半と同じくらいに固定する
+const wklOrderRank = {};
+(function () {
+  const models = ['天秤の裁定者・リブラ', '調律神官・メタトロン', '絶対秩序神・オルド'];
+  WKL_ORDER_NEW_BOSSES.forEach((b, i) => {
+    const m = models[i % 3];
+    const hue = (i * 47) % 360;
+    BOSS_THEMES[b.name] = mkTheme(wklHsl(hue, 0.65, 0.4), wklHsl(hue, 0.85, 0.58), wklHsl((hue + 40) % 360, 0.85, 0.74), wklHsl(hue, 0.8, 0.5));
+    BOSS_SIG[b.name] = BOSS_SIG[m];
+    BOSS_PATTERNS[b.name] = BOSS_PATTERNS[m];
+    const moves = BOSS_MOVES[m] || [];
+    BOSS_MOVES[b.name] = moves.map((x, k) => ({ m: moves[(k + i) % moves.length].m, n: b.name.slice(0, 2) + 'の' + ['条文', '裁き', '戒め'][k % 3], s: x.s }));
+    wklOrderRank[b.name] = 16 + Math.floor(i * 8 / WKL_ORDER_NEW_BOSSES.length);
+  });
+})();
+const wkl19BaseRank = bossRank;
+bossRank = function (b) { return b && wklOrderRank[b.name] !== undefined ? wklOrderRank[b.name] : wkl19BaseRank(b); };
+WKL_CFG.highBosses.push(...WKL_ORDER_NEW_BOSSES.map(b => b.name));
+
+STORY_DATA.order = WKL_ORDER_LIST;
+// 12話版の進み具合は、同じ「律」の先頭に引き継ぐ
+if (!wklData.orderExpanded) {
+  const old = storyProgress.order || 0;
+  if (old > 0) {
+    storyProgress.order = old >= 12 ? WKL_ORDER_LIST.length : WKL_ORDER_LIST.starts[old];
+    try { localStorage.setItem('wallKickStoryProgress', JSON.stringify(storyProgress)); } catch (e) {}
+  }
+  wklData.orderExpanded = true;
+  wklSave();
+}
+
+const wkl19BaseSwitch = switchStoryTab;
+switchStoryTab = function (arc) {
+  wkl19BaseSwitch.apply(this, arguments);
+  const tab = document.getElementById('tab-order');
+  if (tab) tab.textContent = '秩序篇 (' + WKL_ORDER_LIST.length + ')';
+  if (arc !== 'order' || !fanEscaped) return;
+  const list = document.getElementById('story-stage-list');
+  const items = Array.from(list.querySelectorAll('.story-item'));
+  WKL_ORDER_LIST.starts.forEach((s, r) => {
+    if (!items[s]) return;
+    const h = document.createElement('div');
+    h.className = 'wkl-ritsu-head';
+    h.textContent = WKL_RITSU[r].name;
+    list.insertBefore(h, items[s]);
+  });
+  // 次に挑むステージまで送る
+  const next = items[Math.min(items.length - 1, wklUnlocked() ? (storyProgress.order || 0) : 0)];
+  if (next) list.scrollTop = Math.max(0, next.offsetTop - list.offsetTop - 60);
+};
+
+// ==========================================
+// ゲームへの組み込み
+// ==========================================
+const wkl19BaseStart = startGame;
+startGame = function () {
+  if (wklStopLeft()) { wklCheckStop(); return; }
+  const r = wkl19BaseStart.apply(this, arguments);
+  if (gameState === 'playing') wklCheckTime();
+  return r;
+};
+
+const wkl19BaseUpdate = update;
+update = function () {
+  if (wklScene.on) return;
+  wkl19BaseUpdate.apply(this, arguments);
+  // ボスとの対決が始まる瞬間に開廷する（第191条）
+  if (gameState === 'playing' && !paused && !wklScene.on && wklUnlocked() && !utBox.on && !CN.on && !CF.on &&
+    activeBoss && activeBoss.active && activeBoss.hp > 0 && !activeBoss._court) {
+    activeBoss._court = true;
+    wkStartTrial('boss');
+  }
+};
+
+// 秩序篇の新しいボスには、法陣の後光を重ねる
+const wkl19BaseDraw = draw;
+draw = function () {
+  wkl19BaseDraw.apply(this, arguments);
+  const b = activeBoss;
+  if (gameState !== 'playing' || paused || !b || b.hp <= 0 || wklOrderRank[b.name] === undefined) return;
+  const y = b.y - cameraY;
+  if (y < -120 || y > canvas.height + 120) return;
+  const col = BOSS_THEMES[b.name].orb;
+  wkSigil(ctx, b.x, y, 74, Date.now() * 0.0012, 0.85, col);
+  wkText(ctx, b.name.charAt(0), b.x, y - 74, 19, '#FFF7DC', { stroke: '#1E1E24', sw: 5, glow: col });
+};
+
+wklSetupEndless();
+wklRefreshOpenBtn();
+wklCheckStop();
+
+/* SPLIT20 */
+// ==========================================
+// 秩序篇の物語（4章）。台詞はここを書き換えれば変えられる
+//   open: その律の最初 ／ mid: 律のまんなか ／ boss: 律の最後（ボスの前） ／ clear: 律を越えたあとの記録
+//   {boss} は、その律の最後のボス名に置き換わる
+// ==========================================
+const WKL_CHAPTERS = [
+  {
+    no: '第一章', title: '門の内側', tab: '一章', color: '#00D2FF',
+    summary: '最初の公判を終えた忍者は、見習い記録官ツヅリと出会う。法典には「弁明の機会」があるのに、この世界では弁明すると罪が重くなる。',
+    ending: '法典の同じ頁に、二つの決まりが並んでいた。第128条「弁明の機会」と、第190条「弁明の加重」。片方は、あとから書き足されたものらしい。忍者とツヅリは、裁定天秤宮へ向かう。'
+  },
+  {
+    no: '第二章', title: '天秤の影', tab: '二章', color: '#FFD600',
+    summary: '裁定の天秤を守るリブラは「法に従え」と言う。ツヅリは、第190条がいつ生まれたのかを記録の中に探す。',
+    ending: '封印の書庫に、改正の履歴が残っていた。第190条を定めたのは、絶対秩序神オルド。理由の欄には、一行だけ書かれていた。「裁きを、終わらせるため」。'
+  },
+  {
+    no: '第三章', title: '調律の嘘', tab: '三章', color: '#FF6B9D',
+    summary: '改正の理由は「裁きを終わらせるため」。聖堂の調律神官メタトロンは、世界から言い訳の声を消そうとしている。',
+    ending: 'かつて、弁明が果てしなく続いた公判があった。判決は出ず、時間は同じ場所を回り続けた。そのこぼれた時間から生まれたのが、終わらない物語――THE FANTASY だった。'
+  },
+  {
+    no: '第四章', title: '絶対秩序の玉座', tab: '四章', color: '#A855F7',
+    summary: 'THE FANTASY のループは、終わらなかった公判の名残だった。出口を見つけた忍者は、その公判を終わらせに、玉座へ登る。',
+    ending: ''
+  }
+];
+
+const WKL_STORY = [
+  { // 第一律
+    open: ['ツヅリ「あ、あの！ 出口から来た人ですよね」', 'ツヅリ「見習い記録官のツヅリです。あなたの登りを記録する係になりました」', 'ツヅリ「この先は12の“律”。いちばん上に、玉座があります」'],
+    mid: ['ツヅリ「最初の公判、見ていました」', 'ツヅリ「…弁明したら重くなるなんて、変だと思いませんか？」'],
+    boss: ['ツヅリ「この律の番人、{boss}です」', '{boss}「理由は聞かぬ。行いだけを量る」'],
+    clear: '番人は倒れる前に言った。「昔は、理由も聞いていた」。ツヅリはその一言を、記録帳の最初の頁に書きとめた。'
+  },
+  { // 第二律
+    open: ['ツヅリ「白銀の時計塔です。ここの時計は、決まりに厳しいんです」', 'ツヅリ「授業の鐘も、ここで鳴らしているとか」'],
+    mid: ['ツヅリ「見てください。止まった時計が一つだけあります」', 'ツヅリ「針は、ある公判が始まった時刻のままです」'],
+    boss: ['{boss}「あの時計に触れるな」', '{boss}「あの公判は、まだ終わっていない」'],
+    clear: '止まった時計の裏に、小さな文字があった。「閉廷時刻：未定」。終わっていない公判とは、何のことだろう。'
+  },
+  { // 第三律
+    open: ['ツヅリ「幾何学の庭園。どの線も、まっすぐで正しいんです」', 'ツヅリ「正しすぎて、ちょっと息がつまりますね」'],
+    mid: ['ツヅリ「法典の写しを借りてきました」', 'ツヅリ「第128条。“事情を説明する機会を与える”……ちゃんと書いてあります」'],
+    boss: ['ツヅリ「じゃあ、第190条は何なんでしょう」', '{boss}「その問いは、庭の線を曲げる。ここで止める」'],
+    clear: '庭園の中央の石碑には、第128条だけが刻まれていた。第190条の名は、どこにもない。石碑は、新しい決まりより古い。'
+  },
+  { // 第四律
+    open: ['ツヅリ「裁定の天秤宮。ここを守るのはリブラ様です」', 'ツヅリ「どんな相手にも、同じ重さで裁くと言われています」'],
+    mid: ['リブラ「第190条を調べているそうだな」', 'リブラ「天秤は問わぬ。皿に載ったものを量るだけだ」'],
+    boss: ['ツヅリ「リブラ様。言い分を載せる皿は、どこですか」', 'リブラ「……かつては三つ目の皿があった」', 'リブラ「それを知りたければ、私を越えよ」'],
+    clear: 'リブラの天秤には、外された皿の跡が残っていた。「皿を外せと命じた記録は、書庫にある」。リブラは道をあけた。'
+  },
+  { // 第五律
+    open: ['ツヅリ「鏡面反射の回廊です。鏡には、これまでの自分が映ります」', 'ツヅリ「倒した生き物も、飲んだポーションも……」'],
+    mid: ['鏡の忍者「仕方なかった。勝つためだった。知らなかった」', 'ツヅリ「鏡が、言い訳をくり返しています……」'],
+    boss: ['{boss}「言葉は反射する。何度でも」', '{boss}「聞き続ければ、誰も先へ進めぬ」'],
+    clear: '鏡の奥では、同じ言い訳が今もはね返り続けていた。はね返るたびに声は大きくなり、いつまでも消えない。'
+  },
+  { // 第六律
+    open: ['ツヅリ「封印の書庫。改正の履歴は、ここに必ず残ります」', 'ツヅリ「第159条のおかげで、消すことはできないんです」'],
+    mid: ['ツヅリ「ありました！ 改正附則、第190条……」', 'ツヅリ「制定者の欄が、墨で塗られています」'],
+    boss: ['{boss}「閲覧はここまでだ」', 'ツヅリ「記録は公開が原則のはずです。通してください！」'],
+    clear: '墨の下から名前が浮かび上がった。制定者は、絶対秩序神オルド。法を一番大切にするはずの存在だった。'
+  },
+  { // 第七律
+    open: ['ツヅリ「星辰の羅針盤です。星の動きで、時刻を決めています」', 'ツヅリ「でも、一つの星だけが同じ軌道を回り続けています」'],
+    mid: ['ツヅリ「あの星の中……草原と、虚空の港が見えます」', 'ツヅリ「あなたがいた物語じゃないですか？」'],
+    boss: ['{boss}「見てはならぬ。あれは失敗の星だ」', '{boss}「裁きそこねた時間の、成れの果てだ」'],
+    clear: '回り続ける星は THE FANTASY だった。草原から玉座まで登り、また草原へ。出口は、ほんの小さな扉だけ。'
+  },
+  { // 第八律
+    open: ['ツヅリ「調律の聖堂。メタトロン様が、世界の音を整えています」', 'ツヅリ「整えすぎて、人の声が聞こえません……」'],
+    mid: ['メタトロン「言い訳は雑音だ。雑音は、裁きを狂わせる」', 'メタトロン「私はそれを消している。世界のために」'],
+    boss: ['ツヅリ「雑音の中に、本当のことがあったら？」', 'メタトロン「……その選り分けに、我らは失敗したのだ」'],
+    clear: 'メタトロンは調律の手を止めた。「長い公判があった。被告は弁明し、我らは聞き続けた。判決は、ついに出なかった」。'
+  },
+  { // 第九律
+    open: ['ツヅリ「純白の虚無。何も書かれていない場所です」', 'ツヅリ「あの公判の記録が、まるごと抜けています」'],
+    mid: ['ツヅリ「わたしの記録帳も、字が薄くなって……」', 'ツヅリ「大丈夫。第153条があります。何度でも書き直せます」'],
+    boss: ['{boss}「白紙に戻せば、誰の罪も残らない」', 'ツヅリ「功徳も消えます。そんなの、嫌です！」'],
+    clear: '白い床に、最後の一頁が残っていた。被告の名前の欄は空白。終わらない公判は、物語の形になって流れ出していた。'
+  },
+  { // 第十律
+    open: ['ツヅリ「因果の鎖。行いと結果が、つながっている場所です」', 'ツヅリ「功徳の鎖と罪の鎖は、決して混ざりません」'],
+    mid: ['裁定官「ここまで来たか」', '裁定官「私もあの公判にいた。何も決められなかった一人だ」'],
+    boss: ['裁定官「だから私は、第190条を読み上げ続けている」', '{boss}「鎖を断つ者は、通さぬ」'],
+    clear: '鎖をたどると、第190条の先に、切れていない細い鎖があった。つながる先は第128条。古い決まりは、消えていなかった。'
+  },
+  { // 第十一律
+    open: ['ツヅリ「神域の階梯です。この上が玉座です」', 'ツヅリ「ここから先は、記録官も入ったことがありません」'],
+    mid: ['ツヅリ「怖くないと言ったら、嘘になります」', 'ツヅリ「でも、記録する人がいないと、また白紙になりますから」'],
+    boss: ['{boss}「出口を知る者よ。なぜ登る」', 'ツヅリ「終わらせるためです。ちゃんと聞いて、ちゃんと決めて」'],
+    clear: '最後の番人は、階段の端に下がった。「聞くことと、決めること。両方できるなら、やってみよ」。'
+  },
+  { // 第十二律
+    open: ['ツヅリ「絶対秩序の玉座。オルド様は、この先です」', 'ツヅリ「記録帳は、まだ残り一頁あります」'],
+    mid: ['オルド「聞けば、裁きは終わらぬ。聞かねば、裁きは正しくない」', 'オルド「私は、終わるほうを選んだ」'],
+    boss: ['ツヅリ「もう一つあります。期限を決めて、聞くんです」', 'オルド「口で言うのはたやすい」', 'オルド「その壁蹴りで、示してみよ」'],
+    clear: '玉座の奥で、止まっていた時計が一目盛りだけ進んだ。終わらなかった公判が、ようやく閉じようとしている。'
+  }
+];
+
+const WKL_EPILOGUE = [
+  'オルド「……閉廷する。あの公判の判決は“聞き届けた”だ」',
+  'オルド「第190条を改めるには、正しい手続きが要る」',
+  'オルド「手続きが終わるまで、決まりは決まりだ。弁明は、まだ重いぞ」',
+  'ツヅリ「ふふ。じゃあ、改正案はわたしが書きます」',
+  'ツヅリ「記録の最後は、こうです。“忍者は、出口の先も登りきった”」'
+];
+const WKL_EPILOGUE_TEXT = '終わらなかった公判は閉じられ、THE FANTASY から出口を抜けた旅は完結した。元の記録も、第190条も消さずに残る。法を改めるのは、これからの手続きだ。 ― 秩序篇 完 ―';
+
+// ==========================================
+// 章の区切りと、台詞を出す場所
+// ==========================================
+if (!wklData.story) wklData.story = {};
+const WKL_PER_CHAPTER = 3;   // 1章 = 3つの律
+
+function wklRitsuRange(r) {
+  const s = WKL_ORDER_LIST.starts[r];
+  const e = (r + 1 < 12 ? WKL_ORDER_LIST.starts[r + 1] : WKL_ORDER_LIST.length) - 1;
+  return { from: s, to: e, mid: s + Math.floor((e - s) / 2) };
+}
+function wklChapterRange(ch) {
+  return { from: wklRitsuRange(ch * WKL_PER_CHAPTER).from, to: wklRitsuRange(ch * WKL_PER_CHAPTER + WKL_PER_CHAPTER - 1).to };
+}
+function wklChapterOf(idx) { return Math.floor(WKL_ORDER_LIST[idx].ritsu / WKL_PER_CHAPTER); }
+function wklFill(text, r) { return text.split('{boss}').join(WKL_ORDER_LIST[wklRitsuRange(r).to].boss); }
+
+// その話で出る場面: 'open' / 'mid' / 'boss' / null
+function wklSceneAt(idx) {
+  const r = WKL_ORDER_LIST[idx].ritsu, g = wklRitsuRange(r);
+  if (idx === g.from) return 'open';
+  if (idx === g.mid) return 'mid';
+  if (idx === g.to) return 'boss';
+  return null;
+}
+
+// 会話の途中でステージを抜けたら、物語の会話は閉じる（ほかの会話には触れない）
+let wklStoryQueue = null;
+setInterval(() => {
+  if (!utBox.on || utBox.q !== wklStoryQueue || gameState === 'playing') return;
+  utBox.on = false;
+  utEl.style.display = 'none';
+}, 150);
+
+const wkl20BaseStart = startGame;
+startGame = function () {
+  const r = wkl20BaseStart.apply(this, arguments);
+  if (gameState !== 'playing' || currentDifficulty !== 'story' || currentStoryArc !== 'order') return r;
+  const idx = currentStoryIndex;
+  const kind = wklSceneAt(idx);
+  if (!kind) return r;
+  const ritsu = WKL_ORDER_LIST[idx].ritsu, key = ritsu + ':' + kind;
+  if (wklData.story[key]) return r;       // 同じ場面の会話は、1回だけ自動で出す
+  const lines = WKL_STORY[ritsu][kind].map(l => wklFill(l, ritsu));
+  const ch = wklChapterOf(idx);
+  if (kind === 'open' && idx === wklChapterRange(ch).from) lines.unshift('― ' + WKL_CHAPTERS[ch].no + '「' + WKL_CHAPTERS[ch].title + '」―');
+  utPush(lines, WKL_RITSU[ritsu].name);
+  wklStoryQueue = utBox.q;
+  wklData.story[key] = true;
+  wklSave();
+  return r;
+};
+
+const wkl20BaseResult = showResult;
+showResult = function (isClear) {
+  const wasPlaying = gameState === 'playing';
+  const order = currentDifficulty === 'story' && currentStoryArc === 'order';
+  const idx = currentStoryIndex;
+  wkl20BaseResult.apply(this, arguments);
+  if (!order || !isClear || !wasPlaying || screenResult.classList.contains('hidden')) return;
+  const ritsu = WKL_ORDER_LIST[idx].ritsu, g = wklRitsuRange(ritsu), ch = wklChapterOf(idx);
+  const box = document.getElementById('result-trivia-box');
+  const head = document.getElementById('trivia-header');
+  const body = document.getElementById('trivia-body');
+  box.classList.remove('hidden');
+  if (idx !== g.to) {
+    head.textContent = '[秩序篇] 条文メモ';
+    body.textContent = WKL_ORDER_LIST[idx].trivia;
+    return;
+  }
+  wklData.story[ritsu + ':clear'] = true;
+  wklSave();
+  const chapterEnd = idx === wklChapterRange(ch).to;
+  const last = idx === WKL_ORDER_LIST.length - 1;
+  if (last) {
+    head.textContent = '[秩序篇] 終章';
+    body.textContent = WKL_STORY[ritsu].clear + '\n\n' + WKL_EPILOGUE_TEXT;
+    document.getElementById('result-title').textContent = '秩序篇 完結';
+    setTimeout(() => { if (!utBox.on) wklShowRecap(ch, true); }, 700);
+  } else if (chapterEnd) {
+    head.textContent = '[秩序篇] ' + WKL_CHAPTERS[ch].no + ' 完';
+    body.textContent = WKL_STORY[ritsu].clear + '\n\n' + WKL_CHAPTERS[ch].ending;
+  } else {
+    head.textContent = '[秩序篇] 記録の断片';
+    body.textContent = WKL_STORY[ritsu].clear;
+  }
+};
+
+// ---------- これまでの話を読み返す ----------
+const wklRecap = document.createElement('div');
+wklRecap.id = 'wkl-recap';
+wklRecap.className = 'overlay hidden';
+wklRecap.innerHTML =
+  '<div class="title-badge">ツヅリの記録帳</div><h2></h2>' +
+  '<div class="wkl-recap-body"></div>' +
+  '<button class="btn btn-back">閉じる</button>';
+document.getElementById('game-wrapper').appendChild(wklRecap);
+wklRecap.querySelector('button').onclick = () => wklRecap.classList.add('hidden');
+
+function wklShowRecap(ch, epilogue) {
+  const info = WKL_CHAPTERS[ch];
+  wklRecap.querySelector('h2').textContent = info.no + '「' + info.title + '」';
+  const body = wklRecap.querySelector('.wkl-recap-body');
+  body.innerHTML = '';
+  body.scrollTop = 0;
+  const block = (title, lines) => {
+    const d = wklEl(body, 'div', 'wkl-recap-block', '');
+    if (title) wklEl(d, 'h3', '', title);
+    lines.forEach(l => wklEl(d, 'p', '', l));
+  };
+  if (epilogue) block('終章', WKL_EPILOGUE.concat([WKL_EPILOGUE_TEXT]));
+  block('あらすじ', [info.summary]);
+  for (let r = ch * WKL_PER_CHAPTER; r < ch * WKL_PER_CHAPTER + WKL_PER_CHAPTER; r++) {
+    const lines = [];
+    ['open', 'mid', 'boss'].forEach(k => { if (wklData.story[r + ':' + k]) WKL_STORY[r][k].forEach(l => lines.push(wklFill(l, r))); });
+    if (wklData.story[r + ':clear']) lines.push(WKL_STORY[r].clear);
+    if (lines.length) block(WKL_RITSU[r].name, lines);
+  }
+  if ((storyProgress.order || 0) > wklChapterRange(ch).to) {
+    if (info.ending) block('章の終わり', [info.ending]);
+    else if (!epilogue) block('終章', WKL_EPILOGUE.concat([WKL_EPILOGUE_TEXT]));
+  }
+  wklRecap.classList.remove('hidden');
+}
+
+// ==========================================
+// ステージ一覧を4章に分ける
+// ==========================================
+const wklOrderSub = document.createElement('div');
+wklOrderSub.id = 'order-sub';
+let wklChapterSel = null;
+
+function wklReachedChapter() {
+  const p = Math.min(WKL_ORDER_LIST.length - 1, wklUnlocked() ? (storyProgress.order || 0) : 0);
+  return wklChapterOf(p);
+}
+
+const wkl20BaseSwitch = switchStoryTab;
+switchStoryTab = function (arc) {
+  wkl20BaseSwitch.apply(this, arguments);
+  const list = document.getElementById('story-stage-list');
+  const isOrder = arc === 'order' && fanEscaped;
+  document.getElementById('screen-story').classList.toggle('wkl-chaptered', isOrder);
+  if (!isOrder) { wklOrderSub.remove(); return; }
+  const reached = wklReachedChapter();
+  if (wklChapterSel === null || wklChapterSel > reached) wklChapterSel = reached;
+  wklRenderChapter(list, reached);
+};
+
+function wklRenderChapter(list, reached) {
+  list.parentNode.insertBefore(wklOrderSub, list);
+  wklOrderSub.innerHTML = '';
+  WKL_CHAPTERS.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.className = 'story-tab' + (i === wklChapterSel ? ' active' : '');
+    b.textContent = i > reached ? c.tab + '（未）' : c.tab;
+    b.disabled = i > reached;
+    b.onclick = () => { wklChapterSel = i; switchStoryTab('order'); };
+    wklOrderSub.appendChild(b);
+  });
+  // 全部の話の中から、選んだ章だけを残す
+  const items = Array.from(list.querySelectorAll('.story-item'));
+  const g = wklChapterRange(wklChapterSel);
+  items.forEach((el, i) => { if (i < g.from || i > g.to) el.remove(); });
+  Array.from(list.querySelectorAll('.wkl-ritsu-head')).forEach(h => {
+    const r = WKL_RITSU.findIndex(x => x.name === h.textContent);
+    if (Math.floor(r / WKL_PER_CHAPTER) !== wklChapterSel) h.remove();
+  });
+  const info = WKL_CHAPTERS[wklChapterSel];
+  const card = document.createElement('div');
+  card.className = 'wkl-chapter-card';
+  card.style.borderTopColor = info.color;
+  const done = Math.max(0, Math.min(g.to - g.from + 1, (storyProgress.order || 0) - g.from));
+  wklEl(card, 'div', 'wkl-chapter-title', info.no + '「' + info.title + '」');
+  wklEl(card, 'p', '', info.summary);
+  const foot = wklEl(card, 'div', 'wkl-chapter-foot', '');
+  wklEl(foot, 'span', '', 'クリア ' + done + ' / ' + (g.to - g.from + 1));
+  const btn = wklEl(foot, 'button', '', '記録帳を読む');
+  const ch = wklChapterSel;
+  btn.onclick = () => wklShowRecap(ch, false);
+  list.insertBefore(card, list.firstChild);
+  const next = items[Math.min(g.to, Math.max(g.from, storyProgress.order || 0))];
+  list.scrollTop = next && (storyProgress.order || 0) > g.from && (storyProgress.order || 0) <= g.to
+    ? Math.max(0, next.offsetTop - list.offsetTop - 60) : 0;
+}
+
+// ほかの画面へ移ったら、記録帳は閉じる
+const wkl20BaseBack = backToTitle;
+backToTitle = function () { wklRecap.classList.add('hidden'); return wkl20BaseBack.apply(this, arguments); };
+
+// ==========================================
+// 犯した罪の分だけ、ボスは強くなる
+//   罪の重さ = 取り消されていない違反の合計（裁判が済んだ分も残る。弁明で重くなった判定もそのまま数える）
+// ==========================================
+const WKL_SIN = {
+  point: { '注意': 1, '軽度違反': 1, '重大違反': 2, '特別重大違反': 3 },
+  max: 20,            // 強化の上限（これより罪が増えても、これ以上は強くならない）
+  hpPer: 1,           // 体力: 罪の重さ 2 ごとに +hpPer
+  speedPer: 0.02,     // 弾の速さ: 1 ごとに +2%（上限 +40%）
+  intervalPer: 0.02,  // 攻撃の間隔: 1 ごとに -2%（上限 -40%）
+  laserPer: 0.5,      // レーザーの予告: 1 ごとに -0.5フレーム（上限 -10）
+  extraHpMax: 5       // 否愚魔は元から長いので、体力の追加はここまで
+};
+
+function wklSinPoints() {
+  return wklData.cases.reduce((n, c) => n + (c.kind === 'violation' && !c.cancelled ? (WKL_SIN.point[c.verdict] || 0) : 0), 0);
+}
+function wklSinPower(points) {
+  const level = Math.min(WKL_SIN.max, points);
+  return {
+    level: level,
+    hp: Math.floor(level / 2) * WKL_SIN.hpPer,
+    speed: 1 + level * WKL_SIN.speedPer,
+    interval: 1 - level * WKL_SIN.intervalPer,
+    laser: Math.floor(level * WKL_SIN.laserPer)
+  };
+}
+
+function wklEmpower(b) {
+  const first = !b._sin;
+  const points = first ? wklSinPoints() : b._sin.points;
+  const p = wklSinPower(points);
+  p.points = points;
+  b._sin = p;
+  const add = typeof EXTRA_BOSS !== 'undefined' && b.name === EXTRA_BOSS ? Math.min(p.hp, WKL_SIN.extraHpMax) : p.hp;
+  b.maxHp += add;
+  b.hp += add;
+  b._sinMax = b.maxHp;
+  updateBossHpUi();
+  if (first && p.level) {
+    b.vx *= 1 + p.level * 0.01;
+    jfx.push({ type: 'banner', text: '罪 ' + points, sub: 'ボス強化', color: '#FF3B6B', t: 0, total: 90 });
+    document.getElementById('boss-name-label').textContent = 'BOSS: ' + b.name + '（罪 ' + points + '）';
+  }
+}
+
+const wkl20BaseUpdate = update;
+update = function () {
+  wkl20BaseUpdate.apply(this, arguments);
+  const b = activeBoss;
+  if (gameState !== 'playing' || paused || wklScene.on || !b || !b.active || b.hp <= 0 || !b.eased) return;
+  if (wklUnlocked() && !b._court) return;   // 裁判が先。判決が出てから強くする
+  // 初回と、体力が入れ直されたとき（否愚魔の第二形態など）
+  if (!b._sin || (b.maxHp !== b._sinMax && (typeof exPhase === 'undefined' || exPhase !== 'break'))) wklEmpower(b);
+};
+
+const wkl20BaseEase = easeBossDifficulty;
+easeBossDifficulty = function () {
+  const b = activeBoss;
+  const reset = !!b && b._pt !== undefined && b.shootTimer > b._pt + 1;
+  wkl20BaseEase.apply(this, arguments);
+  if (gameState !== 'playing' || !b || !b._sin || !b._sin.level) return;
+  if (reset) {
+    b.shootTimer = Math.max(20, Math.round(b.shootTimer * b._sin.interval));
+    b._pt = b.shootTimer;
+  }
+  for (const q of projectiles) {
+    if (q.eased && !q.sinned && !q.reflected && (q.type === 'bossOrb' || q.type === 'bossSpread')) {
+      q.vx *= b._sin.speed;
+      q.vy *= b._sin.speed;
+      q.sinned = true;
+    }
+  }
+  for (const lz of bossLasers) {
+    if (lz.eased && !lz.sinned) { lz.timer = Math.max(Math.min(lz.timer, 18), lz.timer - b._sin.laser); lz.sinned = true; }
+  }
+};
+
+const wkl20BaseRender = wklRender;
+wklRender = function () {
+  wkl20BaseRender.apply(this, arguments);
+  const body = wklScreen.querySelector('.wkl-body');
+  const points = wklSinPoints(), p = wklSinPower(points);
+  const card = document.createElement('div');
+  card.className = 'wkl-card wkl-sin-card';
+  wklEl(card, 'div', 'wkl-t', '現在の罪の重さ：' + points);
+  wklEl(card, 'div', 'wkl-s', points
+    ? 'ボス：体力 +' + p.hp + ' ／ 弾の速さ +' + Math.round((p.speed - 1) * 100) + '% ／ 攻撃間隔 -' + Math.round((1 - p.interval) * 100) + '%' + (points >= WKL_SIN.max ? '（上限）' : '')
+    : 'ボスは通常の強さです。');
+  body.insertBefore(card, body.firstChild);
+};
+
+// ==========================================
+// 法典と法務院の画面を、元のゲームの見た目に合わせる
+//   変えるのは法典の画面と法務院の画面だけ。演出などのグラフィックは変えない
+// ==========================================
+// ---------- 画面の見出しと文字 ----------
+wklScreen.querySelector('.title-badge').textContent = '法務院';
