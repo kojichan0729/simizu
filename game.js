@@ -21481,3 +21481,1092 @@ wklRender = function () {
 // ==========================================
 // ---------- 画面の見出しと文字 ----------
 wklScreen.querySelector('.title-badge').textContent = '法務院';
+
+/* SPLIT21 */
+// ==========================================
+// 設定（ここを書き換えると調整できる）
+// ==========================================
+const WKL21 = {
+  chargesForMerger: 5,     // 一度の裁判で罪状がこの数以上 → 併合罪
+  habit: 3,                // 同じ行いがこの回数以上 → 常習罪
+  nightFrom: 22, nightTo: 5,   // 深夜の時間帯
+  starts: 5,               // 10分間にこの回数以上挑戦を始める → 執着登攀罪
+  longMin: 20, longHeavyMin: 40,  // 直近60分のうち、遊んだ時間（分）
+  spins: 10, spinsHeavy: 25,      // 1回の挑戦での回転斬り
+  tools: 2, toolsHeavy: 3,        // 1回の挑戦での忍具
+  wallSec: 6,              // 同じ壁に貼りつき続けた秒数
+  gachaDay: 10, brewDay: 5,       // 1日のガチャ回数・醸造回数
+  sinPerLevel: 3,          // ボスの強化: 罪の重さがこの値増えるごとに1段階（上限は20段階）
+  slipBonus: 60, orderReward: 80, deduceReward: 300, hintCost: 3
+};
+
+if (!wklData.amend2At) wklData.amend2At = Date.now();
+if (!wklData.wills) wklData.wills = {};
+if (!wklData.slips) wklData.slips = 0;
+if (!wklData.deduce) wklData.deduce = {};
+if (!wklData.startLog) wklData.startLog = [];
+if (!wklData.playMins) wklData.playMins = [];
+if (!wklData.dayCount) wklData.dayCount = { day: '', gacha: 0, brew: 0 };
+if (!wklData.once) wklData.once = {};
+wklSave();
+
+// ---------- 改正附則（第197条から） ----------
+Object.assign(WKL_AMEND, {
+  197: ['重罰化', '本改正より後の違反は、判定を一段重くする。本条より前の行為には適用しない（第31条）。'],
+  198: ['併合罪', '一度の公判で問われる罪状が' + WKL21.chargesForMerger + '件以上のときは、併合罪を加える。判定は特別重大違反とする。'],
+  199: ['再犯加重', '前の公判で違反を認定された者が、再び違反したときは、再犯加重罪を加える。'],
+  200: ['常習', '同じ行いを' + WKL21.habit + '回以上重ねた者には、常習罪を加える。'],
+  201: ['墜落事故', '挑戦に失敗して墜落した者は、落下物としての責任を負う。本条は第167条の特則とする。'],
+  202: ['任務放棄', '挑戦の途中で、自ら戦いを投げ出してはならない。'],
+  203: ['執着登攀の禁止', '10分間に' + WKL21.starts + '回以上、挑戦を始めてはならない。'],
+  204: ['深夜騒擾の禁止', '午後' + (WKL21.nightFrom - 12) + '時から午前' + WKL21.nightTo + '時までは、夜の生き物のための時間である。この間の登攀は違反とする。本条は第82条及び第163条の特則とする。'],
+  205: ['過度登攀の禁止', '60分のうち' + WKL21.longMin + '分以上遊び続けてはならない。' + WKL21.longHeavyMin + '分以上は重大違反とする。'],
+  206: ['忍具濫用の禁止', '一回の挑戦で忍具を' + WKL21.tools + '回以上使うことは濫用とする。'],
+  207: ['刃の乱舞の禁止', '一回の挑戦で回転斬りを' + WKL21.spins + '回以上くり出してはならない。'],
+  208: ['壁面占拠の禁止', '跳ばずに同じ壁へ' + WKL21.wallSec + '秒以上しがみついてはならない。壁蹴りそのものは引き続き合法とする（第179条）。'],
+  209: ['射幸濫費の禁止', '一日に' + WKL21.gachaDay + '回以上くじを引いてはならない。'],
+  210: ['大量醸造の禁止', '一日に' + WKL21.brewDay + '本以上の霊薬を醸してはならない。本条は第103条の特則とする。'],
+  211: ['複合する違反', '生態系の複数の種を害した者、授業中に別の違反を重ねた者、薬の力を借りて生き物を害した者には、それぞれ別の罪を加える。']
+});
+
+WKL_APPEALS.conduct = [{ id: 'intent', label: 'わざとではない', laws: '第81条' }, { id: 'wrong', label: '記録の誤りだ', laws: '第138条' }];
+WKL_APPEALS.record = [{ id: 'sep', label: 'まとめて数えないでほしい', laws: '第140条' }];
+
+// ---------- 重罰化（第197条）：改正より後の違反だけ、一段重くする ----------
+function wklAggravate() {
+  let changed = false;
+  wklData.cases.forEach(c => {
+    if (c.kind !== 'violation' || c.cancelled || c.judged || c.appealed || c.cat === 'record') return;
+    if (c.at < wklData.amend2At || c.verdict === c.heavyTo) return;
+    const i = WKL_STEPS.indexOf(c.verdict);
+    if (i < 0) return;
+    const before = c.verdict;
+    c.verdict = WKL_STEPS[Math.min(WKL_STEPS.length - 1, i + 1)];
+    c.heavyTo = c.verdict;
+    if (!c.heavied) { c.sanction = Math.min(5, (c.sanction || 1) + 1); c.heavied = true; }
+    if (before !== c.verdict) c.revisions.push({ at: Date.now(), note: '重罰化により加重（第197条）', before: before });
+    changed = true;
+  });
+  if (changed) wklSave();
+}
+
+// ---------- 新しい違反の記録。裁かれていない同じ罪は、1件にまとめて回数を増やす ----------
+function wklOffense(title, verdict, laws, cat, court) {
+  if (!wklPlay) wklPlay = wklNewPlay();
+  let c = wklData.cases.find(x => x.kind === 'violation' && x.title === title && !x.cancelled && !x.judged);
+  if (!c) {
+    c = wklAddCase({ kind: 'violation', cat: cat || 'conduct', title: title, laws: laws, court: court || '総合秩序裁判', verdict: verdict, raw: verdict, sanction: 1, count: 1 });
+    wklToast('違反：' + title, 'bad');
+  } else {
+    c.count++;
+    if (wkRank(verdict) > wkRank(c.raw || c.verdict)) { c.raw = verdict; if (wkRank(verdict) > wkRank(c.verdict)) c.verdict = verdict; }
+    wklPlay.ids.add(c.id);
+    wklSave();
+  }
+  wklPlay.crime.add(c.id);
+  wklAggravate();
+  return c;
+}
+// プレイ中の操作だけを数える（演出中や巻き戻し中は数えない）
+function wklLive() { return gameState === 'playing' && !paused && !wklScene.on && !worldMute; }
+// 一定時間に1回だけ認定する
+function wklOnceIn(key, ms) {
+  const now = Date.now();
+  if (wklData.once[key] && now - wklData.once[key] < ms) return false;
+  wklData.once[key] = now;
+  return true;
+}
+function wklDayCounter() {
+  const key = wklDayKey(new Date());
+  if (wklData.dayCount.day !== key) wklData.dayCount = { day: key, gacha: 0, brew: 0 };
+  return wklData.dayCount;
+}
+
+// くじと醸造
+function wklCountPull(n) {
+  const d = wklDayCounter(), before = d.gacha;
+  d.gacha += n;
+  if (before < WKL21.gachaDay && d.gacha >= WKL21.gachaDay) wklOffense('射幸濫費罪', '軽度違反', '第209・98条');
+  wklSave();
+}
+function wklWrapPull(fn) {
+  return function (count) {
+    const c0 = totalCoins, k0 = enchSave.crystals || 0;
+    const r = fn.apply(this, arguments);
+    if (c0 > totalCoins || k0 > (enchSave.crystals || 0)) wklCountPull(count === 10 ? 10 : 1);
+    return r;
+  };
+}
+gachaOpen = wklWrapPull(gachaOpen);
+if (typeof window.openTreasureChestGacha === 'function') window.openTreasureChestGacha = wklWrapPull(window.openTreasureChestGacha);
+const wkl21BaseBrew = brewCombine;
+brewCombine = function () {
+  const n0 = brewSave.potions.length;
+  const r = wkl21BaseBrew.apply(this, arguments);
+  if (brewSave.potions.length > n0) {
+    const d = wklDayCounter();
+    d.brew++;
+    if (d.brew === WKL21.brewDay) wklOffense('大量醸造罪', '軽度違反', '第210・102条');
+    wklSave();
+  }
+  return r;
+};
+
+// 回転斬りと忍具
+const wkl21BaseSpin = performSpinAttack;
+performSpinAttack = function () {
+  const before = player ? player.spinTimer : 0;
+  const r = wkl21BaseSpin.apply(this, arguments);
+  if (wklLive() && wklPlay && player.spinTimer > before) {
+    const n = wklPlay.flags.spins = (wklPlay.flags.spins || 0) + 1;
+    if (n === WKL21.spins) wklOffense('刃の乱舞罪', '軽度違反', '第207・9条');
+    if (n === WKL21.spinsHeavy) wklOffense('刃の乱舞罪', '重大違反', '第207・9条');
+    wklOrderMission('spin', n);
+  }
+  return r;
+};
+const wkl21BaseTool = useTool;
+useTool = function () {
+  const left = toolRun ? toolRun.left : 0;
+  const r = wkl21BaseTool.apply(this, arguments);
+  if (wklPlay && toolRun && toolRun.left < left) {
+    const n = wklPlay.flags.tools = (wklPlay.flags.tools || 0) + 1;
+    if (n === WKL21.tools) wklOffense('忍具濫用罪', '軽度違反', '第206・96条');
+    if (n === WKL21.toolsHeavy) wklOffense('忍具濫用罪', '重大違反', '第206・96条');
+    wklOrderMission('tool', n);
+  }
+  return r;
+};
+const wkl21BasePotion = window.useBattlePotion;
+window.useBattlePotion = function () {
+  const n0 = brewSave.potions.length;
+  const r = wkl21BasePotion.apply(this, arguments);
+  if (brewSave.potions.length < n0 && gameState === 'playing') {
+    wklOrderMission('potion', 1);
+    wklAggravate();
+  }
+  return r;
+};
+
+// 途中でやめる（一時停止の画面のボタン）
+(function () {
+  const quit = document.getElementById('pause-quit');
+  if (quit) quit.addEventListener('click', () => {
+    if (gameState === 'playing' && !wklStopLeft() && maxAltitude >= 3) wklOffense('任務放棄罪', '注意', '第202・2条');
+  }, true);
+})();
+
+// 深夜・くり返しの挑戦
+function wklCheckStart() {
+  const now = Date.now(), d = new Date();
+  const h = d.getHours();
+  if ((h >= WKL21.nightFrom || h < WKL21.nightTo) && wklOnceIn('night', 8 * 3600000)) wklOffense('深夜騒擾罪', '注意', '第204・163条');
+  wklData.startLog = wklData.startLog.filter(t => now - t < 600000);
+  wklData.startLog.push(now);
+  if (wklData.startLog.length >= WKL21.starts && wklOnceIn('starts', 600000)) wklOffense('執着登攀罪', '注意', '第203・6条');
+  wklSave();
+}
+
+// 遊び続けた時間と、壁へのしがみつき
+let wklWatch = { min: 0, wall: null, frames: 0 };
+function wklWatchConduct() {
+  if (!wklLive() || utBox.on || CN.on || CF.on || wklWill.on) return;
+  const now = Date.now(), min = Math.floor(now / 60000);
+  if (min !== wklWatch.min) {
+    wklWatch.min = min;
+    wklData.playMins = wklData.playMins.filter(m => min - m < 60);
+    if (!wklData.playMins.includes(min)) wklData.playMins.push(min);
+    const n = wklData.playMins.length;
+    if (n >= WKL21.longHeavyMin && wklOnceIn('long2', 3600000)) wklOffense('過度登攀罪', '重大違反', '第205・6条');
+    else if (n >= WKL21.longMin && wklOnceIn('long1', 3600000)) wklOffense('過度登攀罪', '軽度違反', '第205・6条');
+    wklSave();
+  }
+  if (player.onWall && player.onWall === wklWatch.wall && maxAltitude >= 3) {
+    wklWatch.frames++;
+    if (wklWatch.frames === WKL21.wallSec * 60 && wklPlay && !wklPlay.flags.hog) {
+      wklPlay.flags.hog = true;
+      wklOffense('壁面占拠罪', '注意', '第208・177・178条');
+    }
+  } else {
+    wklWatch.wall = player.onWall;
+    wklWatch.frames = 0;
+  }
+}
+
+// ---------- 裁判の前に、記録を突き合わせて罪を加える（第198〜200・211条） ----------
+function wklDerive() {
+  const live = () => wklData.cases.filter(c => c.kind === 'violation' && !c.cancelled && !c.judged);
+  const base = live().filter(c => c.cat !== 'record');
+  if (!base.length) return;
+  const add = (title, verdict, laws) => {
+    if (live().some(c => c.title === title)) return;
+    wklAddCase({ kind: 'violation', cat: 'record', title: title, laws: laws, court: '総合秩序裁判', verdict: verdict, sanction: wkRank(verdict) - 1, count: 1 });
+  };
+  const fresh = base.filter(c => c.at >= wklData.amend2At);   // 改正より前の行為からは、新しい罪を作らない
+  if (!fresh.length) return;
+  const cats = new Set(fresh.map(c => c.cat));
+  if (new Set(fresh.filter(c => c.cat === 'env').map(c => c.title)).size >= 2) add('生態系連鎖破壊罪', '重大違反', '第211・49条');
+  if (cats.has('time') && fresh.some(c => c.cat !== 'time')) add('授業中非行罪', '特別重大違反', '第211・74条');
+  if (cats.has('drug') && cats.has('env')) add('薬物影響下の殺生罪', '特別重大違反', '第211・175条');
+  const habit = fresh.some(c => {
+    const total = wklData.cases.filter(x => x.kind === 'violation' && !x.cancelled && x.title === c.title && x.at >= wklData.amend2At)
+      .reduce((n, x) => n + (x.cat === 'env' ? 1 : (x.count || 1)), 0);
+    return total >= WKL21.habit;
+  });
+  if (habit) add('常習罪', '重大違反', '第200・148条');
+  const last = wklData.trials[wklData.trials.length - 1];
+  if (last && last.at >= wklData.amend2At && last.charges && last.charges.length) add('再犯加重罪', '重大違反', '第199・140条');
+  if (new Set(live().map(c => c.title)).size >= WKL21.chargesForMerger) add('併合罪', '特別重大違反', '第198・140条');
+}
+
+const wkl21BaseStartTrial = wkStartTrial;
+wkStartTrial = function (kind) {
+  const k = kind || 'first';
+  if (!wklScene.on && !CN.on && (k === 'first' ? !wklUnlocked() : wklUnlocked())) {
+    wklAggravate();
+    wklDerive();
+  }
+  return wkl21BaseStartTrial.apply(this, arguments);
+};
+
+// 罪状が多いときは、証拠の札を何ページかに分けて順に見せる（札の見た目は同じ）
+const wkl21BaseDrawTrial = wkDrawTrial;
+wkDrawTrial = function (c, t) {
+  const d = wkTrial.data;
+  const pages = Math.max(Math.ceil(d.crimes.length / 7), Math.ceil(d.merits.length / 7), 1);
+  if (wklScene.ph !== 'evidence' || pages < 2) return wkl21BaseDrawTrial(c, t);
+  const full = d, now = wklScene.t;
+  const page = now > 380 ? Math.floor((now - 380) / 170 + 1) % pages : 0;
+  const part = list => list.slice(page * 7, page * 7 + 7);
+  wkTrial.data = Object.assign({}, full, { crimes: part(full.crimes), merits: part(full.merits) });
+  try { wkl21BaseDrawTrial(c, t); }
+  finally { if (wkTrial) wkTrial.data = full; }
+  wkText(c, '罪状 全' + full.crimes.length + '件 ／ 功徳 全' + full.merits.length + '件（' + (page + 1) + ' / ' + pages + '）', 210, 527, 11, '#FDE68A', { alpha: wkEase((now - 90) / 30) });
+};
+
+// 罪状が多くても進めやすいように、まとめて認める選択を足す（弁明の加重は変わらない）
+const wkl21BaseAsk = wkAskPlead;
+wkAskPlead = function () {
+  const rest = wkTrial.data.crimes.length - wkTrial.plead;
+  const real = wkButtons;
+  if (rest >= 2) {
+    wkButtons = function (list, note) {
+      wkButtons = real;
+      list.push({
+        label: '残り' + rest + '件を、すべて事実と認める',
+        fn: () => {
+          wkTrial.data.crimes.slice(wkTrial.plead).forEach(g => { g.plea = '認める'; wkTrial.answers.push({ title: g.title, plea: '認める' }); });
+          wkTrial.plead = wkTrial.data.crimes.length;
+          wklUi.innerHTML = '';
+          wkBell(262, 0.1);
+          wkSay(['すべて認めるのだな。\n残る罪状の判定は、変えない。'], () => wkAskPlead());
+        }
+      });
+      real(list, note);
+    };
+  }
+  try { return wkl21BaseAsk.apply(this, arguments); }
+  finally { wkButtons = real; }
+};
+
+// ボスの強化：罪が増えやすくなったので、段階の刻みを合わせる
+const wkl21BaseSinPoints = wklSinPoints;
+wklSinPoints = function () { wklAggravate(); return wkl21BaseSinPoints(); };
+const wkl21BaseSinPower = wklSinPower;
+wklSinPower = function (points) { return wkl21BaseSinPower(Math.floor(points / WKL21.sinPerLevel)); };
+const wkl21BaseRender = wklRender;
+wklRender = function () {
+  wkl21BaseRender.apply(this, arguments);
+  const s = wklScreen.querySelector('.wkl-sin-card .wkl-s');
+  if (!s) return;
+  const lv = wklSinPower(wklSinPoints()).level;
+  s.textContent = lv
+    ? s.textContent.replace('（上限）', '') + '（' + lv + ' / ' + WKL_SIN.max + '段階）'
+    : 'ボスは通常の強さです。';
+};
+
+// ==========================================
+// ボスの遺言（台詞はここを書き換えれば変えられる）
+// ==========================================
+const WKL_WILLS = {
+  // 日本列島篇
+  '赤べこ将軍': '首が……止まらぬ……。覚えておけ。この列島のずっと先に、閉じぬ法廷がある。',
+  '大仏ガーディアン': 'そなたの蹴り方を、わしは昔に見た。初めて会うはずなのにのう。',
+  '黄金シャチホコ王': '屋根の上からは、よう見えた。同じ影が、何度も同じ空を登っていくのが。',
+  '高野山天狗マスター': '風が名を運んでこぬ。お主の名は、どこかで抜き取られておる。',
+  '関門フグ大帝': '毒より怖いのはな……「あとでまとめて聞く」という言葉よ。',
+  '土佐カツオ将軍': '潮は戻る。だが戻らぬ時もある。裁きが終わらなんだ、あの日のように。',
+  '琉球シーサー神': '門を守る者として告げる。出口とは、帰る者のための扉だ。',
+  // 世界一周篇
+  'ヒマラヤ雪男王': '雪は足跡を消す。紙の上の名を消すのは……雪ではない。',
+  'カッパドキア魔人': '願いは三つまで。弁明の皿も、昔は三つ目があった。',
+  '氷河ヴァイキング王': '俺たちの航海日誌は嘘をつかん。白い頁があれば、書き手が書かなかったのだ。',
+  'サバンナ獅子王': '王は一度吠えれば足りる。吠え続けた者が一人いたと聞く。',
+  '密林ケツァール神': '暦が一か所だけ重なっている。同じ一日が、幾度も刻まれている。',
+  '天空鏡の守護神': '鏡は左右を逆にする。裁く者と裁かれる者も、逆に映ることがある。',
+  'アース・エンペラー': '大地は覚えている。法廷が一つ、地の底へ沈むように止まったことを。',
+  'アンコール石像王': '壁画の最後の一面は、彫りかけだ。被告の顔だけが、ない。',
+  '黄金エルドラド王': '黄金で記録は買えぬ。だが記録係の沈黙は……何かを守っていた。',
+  '白夜の氷床竜': '沈まぬ陽の下では、一日が終わらぬ。終わらぬ裁きも、それに似る。',
+  // 宇宙編
+  'コズミック・オーバーロード': '星の外側に、閉じた輪が一つある。そこだけ時間が流れていない。',
+  '小惑星ゴーレム': '砕けた欠片は、元の形を覚えている。破れた頁も同じだ。',
+  '冥界の門番ケルベロス': '死者の名簿にも、生者の名簿にも、載っていない名が一つある。',
+  'パルサー・ビーコン': '信号を受信……「もう一度だけ聞いて」……発信時刻、不明……。',
+  'ビッグバン・クロノス': '私は時を始める者。だが、あの止まった一日は、私にも動かせなかった。',
+  // THE FANTASY
+  '緑のスライム王': 'ぷる……また会ったね。ううん、君は覚えていないんだった。',
+  '風精霊エーロ': 'この草原の風は、何度も君を押し上げたよ。',
+  '葉影の狩人': '足跡が重なりすぎて追えぬ。どれも同じ一人のものだ。',
+  '石塊ゴーレム': '我が体の傷は、お前の蹴り跡。数え切れぬ。',
+  '水面の鏡精': '水に映るあなたは、いつも何か言いかけている。',
+  '炎牙の幼竜': 'ボクが生まれる前から、君はここを登ってたんだって。',
+  '時砂のファラオ': 'この砂は落ちきると、勝手にひっくり返る。誰かが終わりを決めぬ限り。',
+  '影法師': '影は本人より先に思い出す。お前は、裁かれる側にいた。',
+  '流星ウサギ': '願いごと？ いつも同じだったよ。「最後まで聞いてほしい」って。',
+  '氷鈴の魔女': '鈴の音が一つ足りないの。閉廷の鐘が、鳴っていないのよ。',
+  '雷雲の雷鳥': '空が割れた日、法廷から誰かが落ちてきた。',
+  '本の番人': 'この物語に作者はいない。こぼれた時間が、勝手に綴ったのだ。',
+  '虹鱗の大蛇': '尾を噛めば輪になる。ここは、そういう物語。',
+  '迷宮ミノタウロス': '迷宮の出口は扉一つ。見つけた者は、お前が初めてではない。お前だけだ、何度も見落とした。',
+  '花冠の女王': '押し花にした頁があります。字は小さく、丸い字でした。',
+  '虚船の船長': '乗客名簿の一番目は、いつも空欄で出航する。',
+  '歯車の番人': '歯が一枚、抜かれている。回り続けるのは、そのせいだ。',
+  '影の王': '名を失う代わりに、罪も重ならずに済んだ。誰かの計らいよ。',
+  '光の騎士': '私は扉を守っていた。君が帰ると言うまで。',
+  '混沌の錬金魔': '忘れ薬は調合していないよ。忘れたのは、薬のせいじゃない。',
+  '終焉の門番': '終わりは外にしかない。中にいる限り、物語は閉じぬ。',
+  '天階の守護者': '階段の上に法廷がある。お前の席は、空けてある。',
+  '創世の語り手': '語り手の私にも、主人公の名は読めなかった。白いままだ。',
+  '天の手': '……この手は、こぼれた者を拾い上げるためのものだった。'
+};
+
+// 秩序篇のボスの遺言。律ごとに、番人たちは「手がかり」を残す（上から順に、その律のボスが使う）
+const WKL_ORDER_WILLS = [
+  ['第一回公判の裁定官は……お前の名を、一度も呼ばなかったはずだ。', '呼ばなかったのではない。呼べなかったのだ。記録に名がない。', '均衡とは、片方を黙らせることではなかった。昔は理由も聞いていた。'],
+  ['時計塔の針を直すな。あれは壊れてはいない。', '針が指すのは終わりの時刻ではない。始まりの時刻だ。', 'あの針は、終わらなかった公判の“開廷”の刻……閉廷の鐘は、まだ鳴らぬ。'],
+  ['庭の石碑を彫ったのは私だ。彫ったとき、条は百八十九までだった。', '線は一本あとから引かれた。ほかの線と、角度が合わぬ。', '百九十番目の条は、何かが起きた“あと”の傷あとだ。', '碑を彫り直すなと命じられた。……古い法は、まだ生きている。'],
+  ['天秤宮の床に、丸い跡がある。三つ目の皿を置いていた跡だ。', '皿は初めからなかったのではない。外されたのだ。', '外したのは、あの公判が止まらなくなった“あと”だ。', '皿が二つになった日から、天秤は一度も迷っていない。それが怖い。'],
+  ['鏡に残る声を聞いたか。あの言い訳は、お前の声によく似ている。', '言い訳ではないのかもしれぬ。同じ一つの願いを、くり返している。', '鏡は覚えている。被告は逃げなかった。ずっと、そこに立っていた。', '映った顔を見るな。……見れば、分かってしまう。'],
+  ['改正の頁に墨を塗ったのは、我ら書庫の者だ。', 'だが、被告の名の欄には墨を使っておらぬ。', '墨で消した字は透ける。あの欄は透けぬ。初めから、書かれなかったのだ。', '書庫の鍵を持つ者は三人いた。裁定官、オルド様、そして記録官。'],
+  ['あの失敗の星を覗いた。小さな影が、壁を蹴っていた。', '影は落ちては、また草原から登る。何千回も。', '星の中の影は、自分がなぜ登るのかを忘れている。', '影の蹴り方には癖がある。……いま、目の前で見たのと同じだ。'],
+  ['雑音を消す前に、一度だけ聞き取れた。「もう一度だけ聞いてくれ」。', '裁く者は皆、耳をふさいだ。最後まで手を止めなかったのは、記録官だけだ。', '記録官は、聞いたことを全部書いた。全部知っていた、ということだ。', 'その記録官は、まだ若かった。見習いの腕章をしていた。'],
+  ['白紙の頁の余白に、小さな字で「ごめんなさい」とある。', '字を消した跡ではない。名前を書く前に、筆を置いた跡だ。', '余白の字は丸くて小さい。……お前の連れが書く字と、同じだ。', '連れを責めるな。あの娘は、自分がしたことも忘れている。'],
+  ['法は名に結びつく。名がなければ、罪を重ねて載せることができぬ。', '第百九十条が定められた夜、誰かが一つの名を守ろうとした。', '名を書かなければ、新しい条はその者に届かない。賭けだったのだ。', '守った代わりに、守った者の記録帳も薄れていった。'],
+  ['被告は判決を受けていない。法廷から、消えた。', '消えた先は牢ではない。こぼれた時間の中だ。', '判決がない者は、罪人でも無罪でもない。まだ“裁きの途中”だ。', '途中の者が出口を抜ければ、法廷は待っていたかのように開く。思い当たるな？'],
+  ['オルド様は玉座で、ずっと扉の方角を向いておられた。', '聞くのをやめた方が、一番長く、誰かの続きを待っていた。', '行け。お前が行かねば、あの日は閉じぬ。', '……出口を抜けた者よ。私は待っていた。被告が、帰ってくるのを。']
+];
+
+// 秩序篇のボスは、その律の手がかりを順に残す
+(function () {
+  const list = WKL_ORDER_LIST.filter(s => s.boss);
+  for (let r = 0; r < 12; r++) {
+    const group = list.filter(s => s.ritsu === r), w = WKL_ORDER_WILLS[r];
+    group.forEach((s, i) => { WKL_WILLS[s.boss] = i === group.length - 1 ? w[w.length - 1] : w[i % w.length]; });
+  }
+})();
+function wklWillOf(name) { return WKL_WILLS[name] || null; }
+
+const wklWill = { on: false, name: '', text: '', n: 0, done: null, timer: 0, ready: 0 };
+const wklWillEl = document.createElement('div');
+wklWillEl.id = 'wkl-will';
+wklWillEl.className = 'hidden';
+wklWillEl.innerHTML =
+  '<div class="wkl-will-box"><div class="wkl-will-head">遺 言</div><div class="wkl-will-name"></div>' +
+  '<div class="wkl-will-text"></div><div class="wkl-will-note">推理手帳に書きとめた</div>' +
+  '<div class="wkl-will-next">タップして進む</div></div>';
+document.getElementById('game-wrapper').appendChild(wklWillEl);
+
+function wklWillClose() {
+  clearInterval(wklWill.timer);
+  wklWill.on = false;
+  wklWill.done = null;
+  wklWillEl.classList.add('hidden');
+}
+function wklWillTick() {
+  if (gameState !== 'playing') { wklWillClose(); return; }
+  if (wklWill.n < wklWill.text.length) {
+    wklWill.n++;
+    wklWillEl.querySelector('.wkl-will-text').textContent = wklWill.text.slice(0, wklWill.n);
+    if (wklWill.n === wklWill.text.length) wklWillEl.classList.add('full');
+  }
+}
+function wklWillTap() {
+  if (!wklWill.on || performance.now() < wklWill.ready) return;
+  if (wklWill.n < wklWill.text.length) {
+    wklWill.n = wklWill.text.length;
+    wklWillEl.querySelector('.wkl-will-text').textContent = wklWill.text;
+    wklWillEl.classList.add('full');
+    wklWill.ready = performance.now() + 350;
+    return;
+  }
+  const done = wklWill.done;
+  wklWillClose();
+  if (done) done();
+}
+function wklShowWill(name, text, done) {
+  Object.assign(wklWill, { on: true, name: name, text: text, n: 0, done: done, ready: performance.now() + 700 });
+  wklWillEl.querySelector('.wkl-will-name').textContent = name;
+  wklWillEl.querySelector('.wkl-will-text').textContent = '';
+  wklWillEl.classList.remove('hidden', 'full');
+  clearInterval(wklWill.timer);
+  wklWill.timer = setInterval(wklWillTick, 55);
+  playSound('bossDamage');
+}
+wklWillEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); wklWillTap(); });
+window.addEventListener('keydown', e => {
+  if (!wklWill.on) return;
+  if (['Space', 'Enter', 'KeyZ', 'ArrowUp', 'KeyW', 'KeyP', 'Escape'].includes(e.code)) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!e.repeat && e.code !== 'Escape' && e.code !== 'KeyP') wklWillTap();
+  }
+}, true);
+// 停止の画面などでタイトルへ戻されたときは閉じる
+setInterval(() => { if (wklWill.on && gameState !== 'playing') wklWillClose(); }, 150);
+
+function wklKeepWill(name, text) {
+  if (wklData.wills[name]) return false;
+  wklData.wills[name] = { at: Date.now(), text: text };
+  wklSave();
+  return true;
+}
+
+// 無限の物語のボス（天の手など）は、戦いを止めずに会話で遺言を残す
+const wkl21BaseFanDown = fantasyBossDown;
+fantasyBossDown = function () {
+  const name = activeBoss ? activeBoss.name : FAN_BOSS;
+  wkl21BaseFanDown.apply(this, arguments);
+  const text = wklWillOf(name);
+  if (text && wklKeepWill(name, text)) utPush(['（' + name + 'の遺言）', '「' + text + '」'], name);
+};
+
+// ==========================================
+// 事件の続き（各律の4分の1と4分の3で起きる）
+// ==========================================
+const WKL_CASEFILE = [
+  [['ツヅリ「……あれ？ 記録帳に、わたしの知らない書きこみがあります」', 'ツヅリ「“また会えたら、今度は守れますように”……？」'],
+    ['ツヅリ「裁定官は、あなたのことを“君”としか呼びませんでした」', 'ツヅリ「ほかの被告は、必ず名前で呼ぶのに」']],
+  [['ツヅリ「足もとに紙片が。“開廷　辰の刻”。時刻だけが書いてあります」'],
+    ['ツヅリ「閉廷の鐘の記録を探したんです。一つだけ、鳴っていない日がありました」']],
+  [['ツヅリ「庭の石碑の拓本を取りました。条の数を数えてみますね」', 'ツヅリ「百八十七、百八十八、百八十九……そこで終わりです」'],
+    ['ツヅリ「第190条だけ、紙の色が違うんです」']],
+  [['ツヅリ「天秤宮の床に、丸いくぼみが三つあります」', 'ツヅリ「皿は二つなのに」'],
+    ['ツヅリ「くぼみの一つは、ほかより新しい。外したのは、そんなに昔じゃありません」']],
+  [['ツヅリ「鏡の声、少しだけ聞き取れました」', '鏡の声「――もう一度だけ――」'],
+    ['ツヅリ「鏡の中の人影と、あなたの壁蹴り。形がぴったり重なります」', 'ツヅリ「……偶然、ですよね」']],
+  [['ツヅリ「書庫の閲覧帳です。あの公判の記録を最後に出したのは……」', 'ツヅリ「署名がにじんで読めません。“見習い”の三文字だけ」'],
+    ['ツヅリ「被告名の欄、光に透かしても何も出ません」', 'ツヅリ「消したんじゃなくて、書かなかった……？」']],
+  [['ツヅリ「星の中の影が、こっちを見ました」'],
+    ['ツヅリ「影が落ちた回数を、星が刻んでいます。四千を超えています」']],
+  [['ツヅリ「聖堂の速記板が残っていました。同じ一行が、板の終わりまで」', '速記板「聞いてください　聞いてください　聞いてください」'],
+    ['ツヅリ「この速記の癖、どこかで……」', 'ツヅリ「いえ、なんでもありません」']],
+  [['ツヅリ「白い頁の余白に、字があります」', 'ツヅリ「……これ、わたしの字です」'],
+    ['ツヅリ「書いた覚えがないんです。一文字も」', 'ツヅリ「でも、この丸め方は、わたしにしかできません」']],
+  [['ツヅリ「もし、わたしが昔、何かを書かなかったとしたら」', 'ツヅリ「それは、記録官として、いけないことですよね」'],
+    ['ツヅリ「第153条は、元の記録を消すなと言っています」', 'ツヅリ「“書かない”なら、消してはいない。……そう考えたのかもしれません」']],
+  [['ツヅリ「裁定官の古い手帳です。“被告、法廷より消失”」'],
+    ['ツヅリ「判決の欄は空いたままです。被告は、まだ裁きの途中なんです」']],
+  [['ツヅリ「玉座への扉の前に、椅子が一つ置いてあります」', 'ツヅリ「被告席の形です。ほこりが、少しも積もっていません」'],
+    ['ツヅリ「誰かが毎日、この席を拭いて待っていたんです」']]
+];
+
+function wklCaseAt(idx) {
+  const r = WKL_ORDER_LIST[idx].ritsu, g = wklRitsuRange(r), len = g.to - g.from;
+  if (idx === g.from + Math.floor(len / 4)) return 0;
+  if (idx === g.from + Math.floor(len * 3 / 4)) return 1;
+  return -1;
+}
+
+// ==========================================
+// 推理手帳
+// ==========================================
+const WKL_DEDUCE = [
+  { q: '時計塔の止まった時計の針は、何の時刻を指している？', a: ['最後に閉廷した時刻', '終わらなかった公判の開廷の時刻', '授業の鐘を鳴らす時刻'], ok: 1,
+    hint: '第二律の番人の遺言を読み返そう。針は「終わり」ではないと言っている。', truth: '終わっていない公判がある。時計は、それが始まった時で止まっている。' },
+  { q: '弁明を載せる「三つ目の皿」は、いつ外された？', a: ['法典ができるより前', '終わらない公判が起きたあと', '忍者が出口を抜けた日'], ok: 1,
+    hint: '天秤宮の番人たちの遺言と、石碑の条の数を思い出そう。', truth: '弁明を聞く仕組みは、初めはあった。一つの公判が止まらなくなって、外された。' },
+  { q: 'あの公判の「被告の名」を、白紙のままにしたのは誰？', a: ['絶対秩序神オルド', '当時の見習い記録官（ツヅリ）', '裁定官'], ok: 1,
+    hint: '虚無の番人は、余白の字のことを言っていた。聖堂で手を止めなかったのは誰だろう。', truth: '名前を書かなかったのは、記録官の筆だった。ツヅリは、そのことを忘れている。' },
+  { q: '終わらなかった公判の「被告」は誰？', a: ['裁定官', '調律神官メタトロン', '出口を抜けた忍者（あなた）'], ok: 2,
+    hint: '第一回公判は、出口を抜けた直後に開かれた。誰を待っていたのだろう。', truth: '被告は、あなた。' }
+];
+const WKL_SOLUTION = [
+  'あの日の被告は、いちばん初めに壁を蹴った忍者――あなただった。',
+  'あなたは「もう一度だけ聞いてくれ」と訴え、法廷は聞き続けた。判決の出ないまま時間があふれ、あなたはその中へ落ちた。',
+  '直後に第190条が定められた。見習い記録官だったツヅリは、新しい条があなたを重く裁かないように、被告の名を書かなかった。代わりに、彼女の記録帳は薄れ、彼女自身も忘れた。',
+  '名も記憶もないまま、あなたは THE FANTASY を何千回も登った。出口で法廷が待っていたのは偶然ではない。裁きの途中の被告が、帰ってきたからだ。',
+  'ツヅリ「……思い出しました。全部」',
+  'ツヅリ「今度は、名前を書きます。書いたうえで、最後まで聞いてもらえるように、決まりのほうを直します」',
+  '― 事件ファイル「閉じない公判」　解決 ―'
+];
+
+function wklChapterCleared(ch) { return (storyProgress.order || 0) > wklChapterRange(ch).to; }
+
+const wklCaseBook = document.createElement('div');
+wklCaseBook.id = 'wkl-deduce';
+wklCaseBook.className = 'overlay hidden';
+wklCaseBook.innerHTML =
+  '<div class="title-badge">推理手帳</div><h2>事件ファイル「閉じない公判」</h2>' +
+  '<div class="wkl-deduce-body"></div><button class="btn btn-back">閉じる</button>';
+document.getElementById('game-wrapper').appendChild(wklCaseBook);
+wklCaseBook.querySelector(':scope > button').onclick = () => wklCaseBook.classList.add('hidden');
+
+function wklGain(n) {
+  wklLegit(function () { totalCoins += n; saveCoinAndSkinData(); })();
+}
+
+function wklRenderCaseBook(msg) {
+  const body = wklCaseBook.querySelector('.wkl-deduce-body');
+  const top = body.scrollTop;
+  body.innerHTML = '';
+  const block = (cls) => wklEl(body, 'div', 'wkl-recap-block' + (cls ? ' ' + cls : ''), '');
+  const head = block();
+  wklEl(head, 'p', '', '集めた遺言：' + Object.keys(wklData.wills).length + ' ／ 証拠の紙片：' + wklData.slips + '枚');
+  if (msg) wklEl(head, 'p', 'wkl-deduce-msg', msg);
+
+  WKL_DEDUCE.forEach((d, i) => {
+    const st = wklData.deduce[i] || (wklData.deduce[i] = { solved: false, miss: 0, hint: false });
+    const b = block();
+    wklEl(b, 'h3', '', '推理 その' + (i + 1) + (st.solved ? '（解決）' : ''));
+    const open = wklChapterCleared(i) && (i === 0 || (wklData.deduce[i - 1] || {}).solved);
+    if (!open && !st.solved) {
+      wklEl(b, 'p', 'wkl-deduce-locked', i && wklChapterCleared(i) ? '先に、前の推理を解こう。' : '秩序篇の' + WKL_CHAPTERS[i].no + 'を最後までクリアすると挑戦できる。');
+      return;
+    }
+    wklEl(b, 'p', '', d.q);
+    if (st.solved) {
+      wklEl(b, 'p', 'wkl-deduce-answer', '答え：' + d.a[d.ok]);
+      wklEl(b, 'p', '', d.truth);
+      return;
+    }
+    d.a.forEach((label, k) => {
+      const btn = wklEl(b, 'button', 'wkl-deduce-choice', label);
+      btn.onclick = () => {
+        if (k !== d.ok) {
+          st.miss++;
+          wklSave();
+          wklRenderCaseBook('推理その' + (i + 1) + '：それでは、遺言と合わない。手がかりを読み返そう。');
+          return;
+        }
+        st.solved = true;
+        const reward = Math.max(50, WKL21.deduceReward - st.miss * 100);
+        wklGain(reward);
+        wklSave();
+        playSound('clear');
+        wklRenderCaseBook('推理その' + (i + 1) + ' 正解！　コイン +' + reward);
+      };
+    });
+    if (st.hint) wklEl(b, 'p', 'wkl-deduce-hint', 'ヒント：' + d.hint);
+    else {
+      const h = wklEl(b, 'button', 'wkl-deduce-choice hint', '紙片' + WKL21.hintCost + '枚でヒントを開く');
+      h.disabled = wklData.slips < WKL21.hintCost;
+      h.onclick = () => { wklData.slips -= WKL21.hintCost; st.hint = true; wklSave(); wklRenderCaseBook(); };
+    }
+  });
+
+  if (WKL_DEDUCE.every((d, i) => (wklData.deduce[i] || {}).solved)) {
+    const b = block('wkl-deduce-solution');
+    wklEl(b, 'h3', '', '解決編');
+    WKL_SOLUTION.forEach(l => wklEl(b, 'p', '', l));
+  }
+
+  const names = Object.keys(wklData.wills).sort((a, b) => wklData.wills[a].at - wklData.wills[b].at).reverse();
+  const w = block();
+  wklEl(w, 'h3', '', '遺言の記録（新しい順）');
+  if (!names.length) wklEl(w, 'p', '', 'まだ何もない。ボスを倒すと、最後の言葉が残る。');
+  names.forEach(n => {
+    wklEl(w, 'div', 'wkl-deduce-who', n);
+    wklEl(w, 'p', '', '「' + wklData.wills[n].text + '」');
+  });
+  body.scrollTop = msg ? 0 : top;
+}
+function wklOpenCaseBook() {
+  wklRenderCaseBook();
+  wklCaseBook.querySelector('.wkl-deduce-body').scrollTop = 0;
+  wklCaseBook.classList.remove('hidden');
+}
+
+const wkl21BaseChapter = wklRenderChapter;
+wklRenderChapter = function (list, reached) {
+  wkl21BaseChapter.apply(this, arguments);
+  const foot = list.querySelector('.wkl-chapter-foot');
+  if (!foot) return;
+  const btn = wklEl(foot, 'button', '', '推理手帳');
+  btn.onclick = wklOpenCaseBook;
+};
+
+// 記録帳には、事件の続きも残る
+const wkl21BaseRecap = wklShowRecap;
+wklShowRecap = function (ch) {
+  wkl21BaseRecap.apply(this, arguments);
+  const body = wklRecap.querySelector('.wkl-recap-body');
+  const lines = [];
+  for (let r = ch * WKL_PER_CHAPTER; r < ch * WKL_PER_CHAPTER + WKL_PER_CHAPTER; r++) {
+    [0, 1].forEach(k => { if (wklData.story[r + ':case' + k]) lines.push(...WKL_CASEFILE[r][k]); });
+  }
+  if (!lines.length) return;
+  const d = wklEl(body, 'div', 'wkl-recap-block', '');
+  wklEl(d, 'h3', '', '事件の手がかり');
+  lines.forEach(l => wklEl(d, 'p', '', l));
+};
+
+const wkl21BaseBack = backToTitle;
+backToTitle = function () { wklCaseBook.classList.add('hidden'); wklWillClose(); return wkl21BaseBack.apply(this, arguments); };
+
+// ==========================================
+// 飽きにくくする：密命と、証拠の紙片
+// ==========================================
+const WKL_MISSIONS = {
+  potion: { text: '霊薬（ポーション）を使わずに踏破せよ' },
+  tool: { text: '忍具を使わずに踏破せよ' },
+  nokill: { text: '生き物を一匹も害さずに踏破せよ' },
+  spin: { text: '回転斬りは3回までで踏破せよ' },
+  slips: { text: '証拠の紙片を3枚すべて集めて踏破せよ' }
+};
+const wklRun = { mission: null, failed: false, slips: [], got: 0, next: 0, orderStage: false, key: '', lines: [] };
+const wklMissionMemo = {};
+
+function wklOrderMission(what, n) {
+  if (!wklRun.mission || wklRun.failed || gameState !== 'playing') return;
+  const m = wklRun.mission;
+  if ((m === 'potion' && what === 'potion') || (m === 'tool' && what === 'tool') || (m === 'spin' && what === 'spin' && n > 3) || (m === 'nokill' && what === 'kill')) {
+    wklRun.failed = true;
+    wklToast('密命は果たせなかった', '');
+  }
+}
+const wkl21BaseAnimal = wklAnimalKill;
+wklAnimalKill = function () { wklOrderMission('kill', 1); const r = wkl21BaseAnimal.apply(this, arguments); wklAggravate(); return r; };
+const wkl21BaseBird = wklBirdKill;
+wklBirdKill = function (n) { if (gameState === 'playing' && !worldMute && n > 0) wklOrderMission('kill', n); const r = wkl21BaseBird.apply(this, arguments); wklAggravate(); return r; };
+
+const wkl21BaseStart = startGame;
+startGame = function () {
+  const r = wkl21BaseStart.apply(this, arguments);
+  wklWillClose();
+  Object.assign(wklRun, { mission: null, failed: false, slips: [], got: 0, next: 0, orderStage: false, key: '', lines: [] });
+  wklWatch = { min: wklWatch.min, wall: null, frames: 0 };
+  if (gameState !== 'playing') return r;
+  wklCheckStart();
+  if (currentDifficulty !== 'story') return r;
+  const stage = (STORY_DATA[currentStoryArc] || [])[currentStoryIndex];
+  const boss = !!(stage && stage.boss);
+  wklRun.orderStage = currentStoryArc === 'order' && !boss;
+  wklRun.key = currentStoryArc + ':' + currentStoryIndex;
+  // 同じステージに挑み直しても、密命は変わらない
+  if (!wklMissionMemo[wklRun.key]) {
+    const pool = ['potion', 'tool', 'nokill'];
+    if (!boss) pool.push('spin');
+    if (wklRun.orderStage) pool.push('slips', 'slips');
+    wklMissionMemo[wklRun.key] = pool[Math.floor(Math.random() * pool.length)];
+  }
+  wklRun.mission = wklMissionMemo[wklRun.key];
+  wklToast('密命：' + WKL_MISSIONS[wklRun.mission].text, 'good');
+  if (currentStoryArc === 'order') {
+    const k = wklCaseAt(currentStoryIndex);
+    const ritsu = WKL_ORDER_LIST[currentStoryIndex].ritsu;
+    if (k >= 0 && !wklData.story[ritsu + ':case' + k]) {
+      utPush(WKL_CASEFILE[ritsu][k].slice(), '事件ファイル');
+      wklStoryQueue = utBox.q;
+      wklData.story[ritsu + ':case' + k] = true;
+      wklSave();
+    }
+  }
+  return r;
+};
+
+// 紙片は、踏破の道のりの 2割・5割・8割のあたりで、画面の上に現れる
+const WKL_SLIP_AT = [0.2, 0.5, 0.78];
+function wklSlips() {
+  if (!wklRun.orderStage || !STAGES.story) return;
+  const goal = STAGES.story.goalMeters;
+  if (wklRun.next < WKL_SLIP_AT.length && maxAltitude >= goal * WKL_SLIP_AT[wklRun.next]) {
+    wklRun.next++;
+    const left = LEFT_WALL_X + 70, right = RIGHT_WALL_X - 70;
+    wklRun.slips.push({ x: left + Math.random() * (right - left), y: cameraY + 170, t: 0 });
+  }
+  const pc = playerCenter();
+  for (let i = wklRun.slips.length - 1; i >= 0; i--) {
+    const s = wklRun.slips[i];
+    s.t++;
+    if (Math.hypot(pc.x - s.x, pc.y - s.y) < player.size / 2 + 24) {
+      wklRun.slips.splice(i, 1);
+      wklRun.got++;
+      wklData.slips++;
+      wklSave();
+      spawnParticles(s.x, s.y, '#FDE68A', 16, false);
+      playSound('clear');
+      wklToast('証拠の紙片 ' + wklRun.got + ' / 3', 'good');
+    } else if (s.y - cameraY > canvas.height + 40) {
+      wklRun.slips.splice(i, 1);
+    }
+  }
+}
+function wklDrawSlips() {
+  if (gameState !== 'playing') return;
+  const T = Date.now() * 0.004;
+  wklRun.slips.forEach(s => {
+    const y = s.y - cameraY + Math.sin(T + s.x) * 4;
+    ctx.save();
+    ctx.translate(s.x, y);
+    ctx.rotate(Math.sin(T * 0.7 + s.x) * 0.25);
+    ctx.shadowColor = '#FDE047';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#FFF7DC';
+    ctx.strokeStyle = '#1E1E24';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-11, -14); ctx.lineTo(5, -14); ctx.lineTo(11, -8); ctx.lineTo(11, 14); ctx.lineTo(-11, 14); ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.stroke();
+    ctx.fillStyle = '#7F1D1D';
+    ctx.fillRect(-6, -6, 12, 2.5); ctx.fillRect(-6, 0, 12, 2.5); ctx.fillRect(-6, 6, 7, 2.5);
+    ctx.restore();
+  });
+}
+const wkl21BaseDraw = draw;
+draw = function () {
+  wkl21BaseDraw.apply(this, arguments);
+  if (!paused && !wklScene.on) wklDrawSlips();
+};
+
+const wkl21BaseUpdate = update;
+update = function () {
+  if (wklWill.on) return;
+  wkl21BaseUpdate.apply(this, arguments);
+  if (!wklLive() || wklWill.on) return;
+  wklWatchConduct();
+  if (!utBox.on) wklSlips();
+};
+
+const wklMissionBox = document.createElement('div');
+wklMissionBox.id = 'wkl-mission-result';
+(function () {
+  const box = document.getElementById('wkl-result');
+  box.parentNode.insertBefore(wklMissionBox, box.nextSibling);
+})();
+
+function wklSettleRun(isClear) {
+  wklMissionBox.textContent = '';
+  const lines = [];
+  if (isClear && wklRun.mission) {
+    const done = wklRun.mission === 'slips' ? wklRun.got >= 3 : !wklRun.failed;
+    if (done) {
+      wklGain(WKL21.orderReward);
+      lines.push('密命達成　コイン +' + WKL21.orderReward);
+      delete wklMissionMemo[wklRun.key];
+    } else lines.push('密命は果たせず：' + WKL_MISSIONS[wklRun.mission].text);
+    if (wklRun.orderStage && wklRun.got >= 3) {
+      wklGain(WKL21.slipBonus);
+      lines.push('紙片を完集　コイン +' + WKL21.slipBonus);
+    }
+  }
+  if (wklRun.got) lines.push('今回集めた紙片 ' + wklRun.got + '枚');
+  wklMissionBox.textContent = lines.join('\n');
+}
+
+// いちばん外側の窓口。ボスを倒した直後は、遺言を聞いてから結果へ進む
+const wkl21BaseResult = showResult;
+showResult = function (isClear) {
+  if (wklWill.on) return;   // 遺言の間に、同じコマの当たり判定で結果が出ないようにする
+  const self = this;
+  const wasPlaying = gameState === 'playing';
+  const finish = () => {
+    wkl21BaseResult.call(self, isClear);
+    if (!wasPlaying || gameState === 'playing') return;   // 復活や形態変化のときは、まだ続いている
+    if (!isClear && maxAltitude >= 3) wklOffense('墜落事故（落下物責任違反）', '注意', '第201・165条');
+    wklSettleRun(isClear);
+    if (typeof wklRenderResult === 'function') wklRenderResult();
+  };
+  const b = activeBoss;
+  if (isClear && wasPlaying && b && b.hp <= 0 && b.name !== EXTRA_BOSS && b.name !== FAN_BOSS) {
+    const text = wklWillOf(b.name);
+    if (text && wklKeepWill(b.name, text)) { wklShowWill(b.name, text, finish); return; }
+  }
+  finish();
+};
+
+// ==========================================
+// ボスの新しい技（12種）。どれも予告が出てから届き、よけ道を残す
+// ==========================================
+// 毎フレーム動かしたいときに使う
+function wklTicks(b, delay, frames, fn) {
+  let i = 0;
+  const step = () => { if (fn(i) === false) return; if (++i < frames) sigQueue(b, 1, step, null); };
+  sigQueue(b, delay, step, null);
+}
+function wklAlive(p) { return !!p && !p.reflected && projectiles.includes(p); }
+function wklClampX(x, m) { return Math.max(LEFT_WALL_X + m, Math.min(RIGHT_WALL_X - m, x)); }
+function wklAimShot(b, cfg, x, y, tx, ty, speed, o) {
+  const d = Math.max(1, Math.hypot(tx - x, ty - y));
+  return v2Shot(b, cfg, x, y, (tx - x) / d * speed, (ty - y) / d * speed, o);
+}
+
+Object.assign(MOVES, {
+  // 左右にうねりながら落ちる
+  wklSnake(b, cfg, r, px) {
+    const n = 4 + (r >= 12 ? 1 : 0);
+    const slots = pickSlots(6, n);
+    slots.forEach((s, i) => {
+      const x = LEFT_WALL_X + 50 + s * (RIGHT_WALL_X - LEFT_WALL_X - 100) / 5;
+      sigQueue(b, 44 + i * 16, () => {
+        const p = v2Shot(b, cfg, x, cameraY - 20, 0, 2.7 + 0.03 * r, { sz: 14, life: 300 });
+        if (!p) return;
+        const ph = i % 2 ? 0 : Math.PI;
+        wklTicks(b, 1, 260, t => {
+          if (!wklAlive(p)) return false;
+          p.x = wklClampX(p.x + Math.cos(t * 0.07 + ph) * 2.6, p.radius + 4);
+        });
+      }, { kind: 'top', x: x, y: cameraY + 26, col: cfg.col });
+    });
+    playSound('birdWarn');
+    return 44 + n * 16 + 120;
+  },
+  // 足もとの周りに弾の輪が現れ、内へ縮む（切れ目から抜ける）
+  wklSiege(b, cfg, r, px, py) {
+    const n = 14, rad = 155;
+    const gap = Math.floor(Math.random() * n);
+    sigQueue(b, 62, () => {
+      for (let i = 0; i < n; i++) {
+        if ((i - gap + n) % n < 4) continue;
+        const a = i * Math.PI * 2 / n;
+        const x = px + Math.cos(a) * rad, y = py + Math.sin(a) * rad;
+        if (x < LEFT_WALL_X + 16 || x > RIGHT_WALL_X - 16) continue;
+        v2Shot(b, cfg, x, y, -Math.cos(a) * 1.7, -Math.sin(a) * 1.7, { sz: 13, life: 130 });
+      }
+      playSound('laserFire');
+    }, { kind: 'ring', x: px, y: py, r: rad, col: cfg.col });
+    playSound('laserWarn');
+    return 62 + 140;
+  },
+  // 壁で跳ね返る弾
+  wklRicochet(b, cfg, r, px, py) {
+    const n = 3 + (r >= 12 ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const dir = i % 2 ? 1 : -1;
+      sigQueue(b, 40 + i * 26, () => {
+        const p = v2Shot(b, cfg, b.x, b.y + 30, dir * (3.1 + i * 0.35), 2.3, { sz: 15, life: 250 });
+        if (!p) return;
+        let bounce = 0;
+        wklTicks(b, 1, 250, () => {
+          if (!wklAlive(p)) return false;
+          const hitL = p.x - p.radius <= LEFT_WALL_X + 4 && p.vx < 0;
+          const hitR = p.x + p.radius >= RIGHT_WALL_X - 4 && p.vx > 0;
+          if ((hitL || hitR) && bounce < 3) {
+            bounce++;
+            p.vx = -p.vx;
+            spawnParticles(p.x, p.y, cfg.col, 5, false);
+          }
+        });
+        playSound('snowball');
+      }, { kind: 'line', x: b.x, y: b.y + 30, x2: b.x + dir * 150, y2: b.y + 140, col: cfg.col });
+    }
+    playSound('laserWarn');
+    return 40 + n * 26 + 130;
+  },
+  // 左右から交互に、段を下りるように横切る
+  wklStairs(b, cfg, r, px, py) {
+    const n = 5 + (r >= 14 ? 1 : 0);
+    const first = Math.random() < 0.5;
+    const top = Math.max(cameraY + 110, Math.min(cameraY + canvas.height - 110 - n * 74, py - 200));
+    for (let i = 0; i < n; i++) {
+      const left = (i % 2 === 0) === first;
+      const y = top + i * 74, dir = left ? 1 : -1;
+      const x0 = left ? LEFT_WALL_X + 20 : RIGHT_WALL_X - 20;
+      sigQueue(b, 46 + i * 18, () => v2Shot(b, cfg, x0, y, dir * (3.6 + 0.03 * r), 0, { sz: 15, life: 140 }),
+        { kind: 'portal', x: x0, y: y, dir: dir, col: cfg.col });
+    }
+    playSound('birdWarn');
+    return 46 + n * 18 + 90;
+  },
+  // 3本の光の柱が、時間差で順に立つ
+  wklFence(b, cfg, r, px) {
+    const xs = [wklClampX(px, 24)];
+    let guard = 0;
+    while (xs.length < 3 && guard++ < 80) {
+      const x = LEFT_WALL_X + 24 + Math.random() * (RIGHT_WALL_X - LEFT_WALL_X - 48);
+      if (xs.every(o => Math.abs(o - x) > 88)) xs.push(x);
+    }
+    xs.forEach((x, i) => {
+      sigQueue(b, 12 + i * 34, () => {
+        bossLasers.push({ x: x, startY: b.y + 34, timer: 66, fired: false });
+        playSound('laserWarn');
+      }, null);
+    });
+    return 12 + xs.length * 34 + 110;
+  },
+  // その瞬間の居場所を、3回続けて狙う
+  wklSnipe(b, cfg, r) {
+    const shoot = k => {
+      if (activeBoss !== b) return;
+      const pc = playerCenter(), sx = b.x, sy = b.y + 30;
+      sigQueue(b, 34, () => { wklAimShot(b, cfg, sx, sy, pc.x, pc.y, 6.4, { sz: 16, life: 150 }); playSound('arrow'); },
+        { kind: 'line', x: sx, y: sy, x2: pc.x, y2: pc.y, col: cfg.col });
+      if (k < (r >= 14 ? 3 : 2)) sigQueue(b, 38, () => shoot(k + 1), null);
+    };
+    sigQueue(b, 6, () => shoot(0), null);
+    playSound('laserWarn');
+    return 6 + 38 * 4 + 90;
+  },
+  // 大きな弾が途中で扇に割れる（割れる前なら弾き返せる）
+  wklSplit(b, cfg, r, px, py) {
+    sigQueue(b, 40, () => {
+      const p = wklAimShot(b, cfg, b.x, b.y + 30, px, py, 2.9, { heavy: true, sz: 23, r: 15, life: 220 });
+      if (!p) return;
+      sigQueue(b, 46, () => {
+        if (!wklAlive(p)) return;
+        projectiles.splice(projectiles.indexOf(p), 1);
+        const base = Math.atan2(p.vy, p.vx);
+        for (let k = -2; k <= 2; k++) {
+          const a = base + k * 0.42;
+          v2Shot(b, cfg, p.x, p.y, Math.cos(a) * 3.5, Math.sin(a) * 3.5, { sz: 13, life: 170 });
+        }
+        spawnParticles(p.x, p.y, cfg.col, 12, false);
+        playSound('laserFire');
+      }, null);
+    }, { kind: 'line', x: b.x, y: b.y + 30, x2: px, y2: py, col: cfg.col });
+    playSound('laserWarn');
+    return 40 + 46 + 110;
+  },
+  // ボスから波紋が広がる。切れ目は、狙いから少しずれた所にある
+  wklRipple(b, cfg, r) {
+    const wave = delay => {
+      sigQueue(b, delay, () => {
+        const pc = playerCenter();
+        const aim = Math.atan2(pc.y - b.y, pc.x - b.x);
+        const gapAt = aim + (Math.random() < 0.5 ? -1 : 1) * 0.42;
+        for (let i = 0; i < 20; i++) {
+          const a = i * Math.PI * 2 / 20;
+          const d = Math.atan2(Math.sin(a - gapAt), Math.cos(a - gapAt));
+          if (Math.abs(d) < 0.5) continue;
+          v2Shot(b, cfg, b.x + Math.cos(a) * 40, b.y + Math.sin(a) * 40, Math.cos(a) * 2.5, Math.sin(a) * 2.5, { sz: 12, life: 230 });
+        }
+        playSound('laserFire');
+      }, null);
+    };
+    wave(40);
+    if (r >= 12) wave(110);
+    playSound('laserWarn');
+    return (r >= 12 ? 110 : 40) + 150;
+  },
+  // 扇で端からなぎ払う。途中に1か所の切れ目
+  wklFan(b, cfg, r) {
+    const n = 16, sgn = Math.random() < 0.5 ? 1 : -1;
+    const hole = 5 + Math.floor(Math.random() * 5);
+    for (let i = 0; i < n; i++) {
+      if (i >= hole && i < hole + 3) continue;
+      sigQueue(b, 36 + i * 6, () => {
+        const a = Math.PI / 2 + sgn * (-1.15 + 2.3 * i / (n - 1));
+        v2Shot(b, cfg, b.x, b.y + 30, Math.cos(a) * 3.4, Math.sin(a) * 3.4, { sz: 13, life: 190 });
+      }, i === 0 ? { kind: 'line', x: b.x, y: b.y + 30, x2: b.x + Math.cos(Math.PI / 2 - sgn * 1.15) * 220, y2: b.y + 30 + Math.sin(Math.PI / 2 - sgn * 1.15) * 220, col: cfg.col } : null);
+    }
+    playSound('arrow');
+    return 36 + n * 6 + 110;
+  },
+  // 画面の四隅から、予告の線の先へ一斉に撃つ
+  wklCorners(b, cfg, r, px, py) {
+    const pts = [[LEFT_WALL_X + 22, cameraY + 80], [RIGHT_WALL_X - 22, cameraY + 80],
+      [LEFT_WALL_X + 22, cameraY + canvas.height - 80], [RIGHT_WALL_X - 22, cameraY + canvas.height - 80]];
+    pickSlots(4, r >= 14 ? 4 : 3).forEach((s, i) => {
+      const q = pts[s];
+      sigQueue(b, 56 + i * 12, () => { wklAimShot(b, cfg, q[0], q[1], px, py, 4.4, { sz: 15, life: 180 }); playSound('arrow'); },
+        { kind: 'line', x: q[0], y: q[1], x2: px, y2: py, col: cfg.col });
+    });
+    playSound('laserWarn');
+    return 56 + 48 + 100;
+  },
+  // 中央をはさんで、鏡合わせに降ってくる
+  wklMirror(b, cfg, r, px) {
+    const mid = (LEFT_WALL_X + RIGHT_WALL_X) / 2;
+    let off = Math.max(34, Math.abs(px - mid));
+    for (let i = 0; i < 3; i++) {
+      const o = i === 0 ? off : 34 + Math.random() * (RIGHT_WALL_X - mid - 60);
+      [mid - o, mid + o].forEach(x => {
+        sigQueue(b, 44 + i * 30, () => v2Shot(b, cfg, x, cameraY - 24, 0, 4.2 + 0.03 * r, { sz: 15, life: 220 }),
+          { kind: 'top', x: wklClampX(x, 20), y: cameraY + 26, col: cfg.col });
+      });
+    }
+    playSound('birdWarn');
+    return 44 + 90 + 100;
+  },
+  // 宙に浮かんでから、だんだん速く落ちる
+  wklMeteor(b, cfg, r, px) {
+    const n = 4 + Math.floor(r / 9);
+    const xs = [wklClampX(px, 30)];
+    let guard = 0;
+    while (xs.length < n && guard++ < 80) {
+      const x = LEFT_WALL_X + 30 + Math.random() * (RIGHT_WALL_X - LEFT_WALL_X - 60);
+      if (xs.every(o => Math.abs(o - x) > 52)) xs.push(x);
+    }
+    xs.forEach((x, i) => {
+      sigQueue(b, 12 + i * 9, () => {
+        const p = v2Shot(b, cfg, x, cameraY + 64, 0, 0, { sz: 17, life: 220 });
+        if (!p) return;
+        wklTicks(b, 40 + i * 6, 90, () => {
+          if (!wklAlive(p)) return false;
+          p.vy = Math.min(7.5, p.vy + 0.16);
+        });
+      }, { kind: 'lane', x: x, col: cfg.col });
+    });
+    playSound('laserWarn');
+    return 12 + n * 15 + 160;
+  }
+});
+
+const WKL_NEW_MOVES = [
+  ['wklSnake', '蛇行落とし'], ['wklSiege', '包囲の輪'], ['wklRicochet', '跳ね弾'], ['wklStairs', '段違い斬り'],
+  ['wklFence', '三条の光柱'], ['wklSnipe', '追い撃ち三連'], ['wklSplit', '裂け玉'], ['wklRipple', '波紋の檻'],
+  ['wklFan', '扇なぎ'], ['wklCorners', '四隅封じ'], ['wklMirror', '鏡合わせの雨'], ['wklMeteor', '加速する星']
+];
+
+// どのボスにも、新しい技を3つ足す。ボスごとに組み合わせが違う
+(function () {
+  let k = 0;
+  const names = [];
+  Object.keys(STORY_DATA).forEach(a => (STORY_DATA[a] || []).forEach(s => { if (s.boss && !names.includes(s.boss)) names.push(s.boss); }));
+  Object.keys(BOSS_MOVES).forEach(n => { if (!names.includes(n)) names.push(n); });
+  names.forEach(name => {
+    const list = BOSS_MOVES[name];
+    if (!list || !list.length || name === FAN_BOSS || name === EXTRA_BOSS) return;
+    const sprite = list[0].s;
+    const added = [0, 5, 7].map(step => {
+      const m = WKL_NEW_MOVES[(k * 5 + step) % WKL_NEW_MOVES.length];
+      return { m: m[0], n: '秘技・' + m[1], s: sprite };
+    });
+    // もとの技と、新しい技を交互に並べる
+    const mixed = [];
+    for (let i = 0; i < Math.max(list.length, added.length); i++) {
+      if (list[i]) mixed.push(list[i]);
+      if (added[i]) mixed.push(added[i]);
+    }
+    list.splice(0, list.length, ...mixed);
+    k++;
+  });
+  // 否愚魔は、新しい技もすべて使う（配列にそのまま足す）
+  const ex = BOSS_MOVES[EXTRA_BOSS];
+  WKL_NEW_MOVES.forEach(m => ex.push({ m: m[0], n: '奪った秘技・' + m[1], s: ex[0].s, src: EXTRA_BOSS }));
+})();
+
+// 体力が半分以下になると、1回だけ「最後のあがき」として2つの技を重ねる
+const WKL_LAST_PAIRS = [['wklFence', 'wklStairs'], ['wklMirror', 'wklRicochet'], ['wklCorners', 'wklSnake'], ['wklMeteor', 'wklFan']];
+const wkl21BaseAttack = bossAttackV2;
+bossAttackV2 = function (b, px, py) {
+  if (b.name !== EXTRA_BOSS && b.name !== FAN_BOSS && BOSS_MOVES[b.name] && !b._lastStand && b.maxHp >= 4 && b.hp > 0 && b.hp * 2 <= b.maxHp) {
+    b._lastStand = true;
+    const pair = WKL_LAST_PAIRS[b.name.length % WKL_LAST_PAIRS.length];
+    const cfg = { s: BOSS_MOVES[b.name][0].s, n: '最後のあがき', col: (BOSS_THEMES[b.name] || DEFAULT_THEME).orb };
+    const r = Math.min(bossRank(b), 9);   // 重ねるぶん、1つずつは軽くする
+    const d1 = MOVES[pair[0]](b, cfg, r, px, py) || 150;
+    let d2 = 0;
+    sigQueue(b, 70, () => { const pc = playerCenter(); d2 = MOVES[pair[1]](b, cfg, r, pc.x, pc.y) || 150; }, null);
+    b.shootTimer = Math.max(330, d1 + 120);
+    b._charge = 32;
+    b._chargeCol = cfg.col;
+    bossCallouts.push({ text: cfg.n, col: '#FF3B6B', t: 0, total: 100 });
+    return;
+  }
+  return wkl21BaseAttack.apply(this, arguments);
+};
+
+wklRefreshOpenBtn();
