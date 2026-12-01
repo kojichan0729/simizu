@@ -1844,3 +1844,100 @@ body.gfx-boost #screen-title h1 {
 .wkl-chapter-foot { flex-wrap: wrap; gap: 6px; }
 #wkl-mission-result { white-space: pre-line; font-size: 12px; font-weight: 800; margin: 4px 0; }
 #wkl-mission-result:empty { display: none; }
+
+/* SPLIT22_CSS */
+#wkn-open { position:absolute; left:6px; top:38px; z-index:12; font-family:inherit; font-size:11px; font-weight:900; padding:3px 8px; background:#00D2FF; color:#1E1E24; border:3px solid #1E1E24; border-radius:3px; box-shadow:3px 3px 0 #1E1E24; cursor:pointer; }
+#wk-online, #wkn-wait { z-index:44; justify-content:flex-start; }
+#wk-admin { z-index:90; justify-content:flex-start; background:#FFFDF0; }
+#wk-online.hidden, #wk-admin.hidden, #wkn-wait.hidden { display:none; }
+#wkn-wait h2 { margin:0 0 8px; font-size:18px; font-weight:900; }
+.wkn-status { font-size:11px; font-weight:900; margin-bottom:6px; }
+.wkn-tabs { display:flex; gap:6px; width:100%; max-width:340px; margin-bottom:8px; }
+.wkn-tabs:empty { display:none; }
+.wkn-tabs .wkn-btn { flex:1; }
+.wkn-body { flex:1; min-height:0; width:100%; max-width:340px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:2px 8px 8px 2px; margin-bottom:10px; text-align:left; }
+.wkn-body > * { flex-shrink:0; }
+.wkn-list { display:flex; flex-direction:column; gap:8px; }
+#wk-online > .btn, #wk-admin > .btn, #wkn-wait > .btn { flex-shrink:0; width:100%; max-width:295px; justify-content:center; }
+.wkn-card { padding:8px 10px; background:#FFFFFF; border:3px solid #1E1E24; border-radius:3px; box-shadow:4px 4px 0 #1E1E24; color:#1E1E24; font-size:12px; font-weight:800; }
+.wkn-t { font-size:13px; font-weight:900; margin-bottom:4px; }
+.wkn-s { font-size:11px; font-weight:800; color:#475569; margin:3px 0; line-height:1.6; }
+.wkn-line { font-size:11px; padding:3px 0; border-bottom:1px dashed #CBD5E1; white-space:pre-wrap; }
+.wkn-line.coin { color:#92400E; }
+.wkn-line.class { color:#9F1239; }
+.wkn-text { font-size:13px; white-space:pre-wrap; overflow-wrap:anywhere; margin-top:2px; }
+.wkn-warn { white-space:pre-wrap; font-size:11px; line-height:1.65; margin:8px 0; padding:6px 8px; background:#FEF9C3; border:2px solid #1E1E24; }
+.wkn-check { display:flex; gap:6px; align-items:center; font-size:12px; margin-bottom:6px; }
+.wkn-err { font-size:11px; font-weight:900; color:#B91C1C; }
+.wkn-err:empty { display:none; }
+.wkn-input { box-sizing:border-box; width:100%; min-width:0; margin:3px 0; padding:6px 8px; font-family:inherit; font-size:14px; font-weight:800; border:2px solid #1E1E24; border-radius:3px; background:#FFFFFF; color:#1E1E24; user-select:text; -webkit-user-select:text; }
+.wkn-btn { font-family:inherit; font-size:12px; font-weight:900; padding:6px 10px; background:#FFFFFF; color:#1E1E24; border:2px solid #1E1E24; border-radius:3px; box-shadow:2px 2px 0 #1E1E24; cursor:pointer; white-space:nowrap; }
+.wkn-btn.main { background:#FFD600; }
+.wkn-btn.on { background:#1E1E24; color:#FFD600; }
+.wkn-btn.small { font-size:10px; padding:2px 8px; margin-top:4px; align-self:flex-start; }
+.wkn-btn:disabled { opacity:0.45; cursor:default; }
+.wkn-post { display:flex; gap:6px; align-items:center; }
+.wkn-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.wkn-row .wkn-input { flex:1; width:auto; }
+.wkn-count { font-size:56px; font-weight:900; text-align:center; padding:40px 0; }
+.wkn-bar { display:flex; align-items:center; gap:6px; font-size:10px; margin:4px 0; }
+.wkn-bar-label { width:72px; flex-shrink:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.wkn-bar-track { flex:1; height:12px; background:#F1F5F9; }
+.wkn-bar-track i { display:block; height:100%; border-radius:0 3px 3px 0; }
+.wkn-bar-value { min-width:44px; text-align:right; font-variant-numeric:tabular-nums; }
+.wkn-notice { position:absolute; left:20px; right:20px; top:28%; z-index:95; padding:14px 16px; background:#FFF1F2; color:#1E1E24; border:4px solid #BE123C; border-radius:4px; box-shadow:6px 6px 0 #1E1E24; text-align:center; }
+.wkn-notice strong { font-size:15px; }
+.wkn-notice p { white-space:pre-wrap; font-size:13px; font-weight:800; }
+.wkn-notice button { font-family:inherit; font-weight:900; padding:6px 16px; background:#1E1E24; color:#FFFFFF; border:0; border-radius:3px; cursor:pointer; }
+#wkn-hud { position:absolute; left:44px; top:82px; z-index:20; white-space:pre; pointer-events:none; font-size:11px; font-weight:900; line-height:1.5; padding:3px 8px; background:rgba(30,30,36,0.78); color:#FFFFFF; border-radius:3px; }
+#wkn-hud.hidden { display:none; }
+/* ボス側：画面はゲームそのもの。下に技のボタンだけを重ねる */
+#wkn-boss { position:absolute; left:6px; right:6px; bottom:6px; z-index:40; display:flex; flex-direction:column; gap:6px; pointer-events:none; }
+#wkn-boss.hidden { display:none; }
+#wkn-boss > * { pointer-events:auto; }
+.wkn-boss-note { align-self:center; pointer-events:none; font-size:11px; font-weight:900; padding:3px 8px; background:#FFFFFF; color:#1E1E24; border:3px solid #1E1E24; border-radius:3px; }
+.wkn-energy { position:relative; height:20px; background:#FFFFFF; border:3px solid #1E1E24; border-radius:3px; overflow:hidden; }
+.wkn-energy i { display:block; height:100%; background:#FF3B6B; }
+.wkn-energy span { position:absolute; inset:0; text-align:center; font-size:11px; font-weight:900; line-height:14px; color:#1E1E24; text-shadow:0 0 3px #fff, 0 0 3px #fff; }
+.wkn-skills { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; padding-right:3px; }
+.wkn-skills button { font-family:inherit; font-size:11px; font-weight:900; min-height:42px; padding:4px 2px; background:#FFD600; color:#1E1E24; border:3px solid #1E1E24; border-radius:3px; box-shadow:3px 3px 0 #1E1E24; cursor:pointer; }
+.wkn-skills button small { display:block; font-size:9px; }
+.wkn-skills button:active { transform:translate(2px,2px); box-shadow:1px 1px 0 #1E1E24; }
+.wkn-skills button:disabled { background:#E2E8F0; color:#64748B; cursor:default; }
+.wkn-boss-quit { align-self:flex-start; font-family:inherit; font-size:11px; font-weight:900; padding:3px 10px; background:#FFFFFF; color:#1E1E24; border:3px solid #1E1E24; border-radius:3px; cursor:pointer; }
+/* ボス役の画面では、忍者用の操作ボタンを出さない */
+.wkn-as-boss #touch-spin-btn, .wkn-as-boss #jutsu-btn, .wkn-as-boss #tool-btn, .wkn-as-boss #pause-btn, .wkn-as-boss #battle-potion-btn { display:none !important; }
+
+/* ===== 追加した画面は、元のゲームの見出し・ボタン・カードの形にそろえる ===== */
+.wkn-h2, #wkn-wait h2 { margin:0 0 8px; font-size:22px; font-weight:900; }
+.wkn-h2:empty { display:none; }
+.wkn-status { font-size:10px; color:#475569; }
+.wkn-tabs { gap:8px; max-width:320px; margin-bottom:12px; }
+.wkn-tabs .wkn-btn { font-size:13px; padding:8px 4px; }
+.wkn-tabs .wkn-btn.on { background:#FFD600; color:#1E1E24; transform:translate(1px,1px); box-shadow:2px 2px 0 #1E1E24; }
+.wkn-body { max-width:320px; padding:2px 8px 10px 2px; gap:11px; }
+.wkn-body > .btn { width:100%; }
+.wkn-head { align-self:center; font-size:12px; font-weight:900; background:#1E1E24; color:#FFFFFF; padding:2px 12px; border-radius:2px; margin-top:4px; }
+.wkn-btn { border-width:3px; box-shadow:3px 3px 0 #1E1E24; }
+.wkn-btn:active:not(:disabled) { transform:translate(2px,2px); box-shadow:1px 1px 0 #1E1E24; }
+.wkn-btn.big { display:block; width:100%; margin-top:8px; font-size:16px; padding:10px; background:#00E676; }
+.wkn-btn.main:disabled { background:#E2E8F0; }
+.wkn-btn.small { border-width:2px; box-shadow:2px 2px 0 #1E1E24; }
+.wkn-input { border-width:3px; }
+.wkn-warn { background:#FFFBEB; border-width:3px; border-radius:3px; }
+.wkn-err.ok { color:#047857; }
+.wkn-notice { border:4px solid #1E1E24; background:#FFFFFF; box-shadow:8px 8px 0 #FF3B6B; }
+.wkn-notice strong { display:inline-block; background:#FFD600; border:3px solid #1E1E24; border-radius:2px; padding:1px 12px; font-size:14px; }
+.wkn-notice button { background:#00E676; color:#1E1E24; border:3px solid #1E1E24; box-shadow:3px 3px 0 #1E1E24; }
+#wkn-hud { background:#FFFFFF; color:#1E1E24; border:3px solid #1E1E24; box-shadow:3px 3px 0 #1E1E24; }
+/* 遺言の枠（暗転などの演出は変えない） */
+.wkl-will-box { background:#FFFFFF; color:#1E1E24; border:4px solid #1E1E24; outline:0; border-radius:4px; box-shadow:8px 8px 0 #1E1E24; }
+.wkl-will-head { display:inline-block; letter-spacing:2px; color:#1E1E24; background:#FFD600; border:3px solid #1E1E24; border-radius:2px; padding:1px 12px; }
+.wkl-will-note { color:#B45309; }
+.wkl-will-next { color:#475569; }
+/* プレイ停止の画面（鎖と背景はそのまま） */
+#wkl-lock .wkl-lock-box { background:#FFFFFF; border:4px solid #1E1E24; outline:0; border-radius:4px; box-shadow:8px 8px 0 #1E1E24; }
+#wkl-lock .wkl-lock-title { color:#BE123C; text-shadow:none; letter-spacing:1px; font-family:inherit; }
+#wkl-lock .wkl-lock-sub, #wkl-lock .wkl-lock-time { color:#1E1E24; text-shadow:none; font-family:inherit; }
+#wkl-lock .wkl-lock-end { color:#475569; }
+#wkl-lock .wkl-gold-btn { background:#FFD600; color:#1E1E24; border:3px solid #1E1E24; border-radius:3px; box-shadow:4px 4px 0 #1E1E24; font-family:inherit; }
